@@ -3,24 +3,49 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
+using System.Reactive;
 using System.Runtime.CompilerServices;
+using ReactiveUI;
 
 namespace EventTracker.ViewModels;
 
 public class PeopleSelectionViewModel : INotifyPropertyChanged
 {
-    public class PersonCheckbox
+    public class PersonCheckbox : INotifyPropertyChanged
     {
-        public bool IsSelected { get; set; }
+        private bool _isSelected;
+
+        public bool IsSelected
+        {
+            get => _isSelected;
+            set
+            {
+                if (_isSelected == value)
+                {
+                    return;
+                }
+
+                _isSelected = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSelected)));
+            }
+        }
+
         public string Name { get; set; } = string.Empty;
         public int ID { get; set; }
         public string FullName { get; set; } = string.Empty;
+
+        public event PropertyChangedEventHandler? PropertyChanged;
     }
 
     private string _searchText = string.Empty;
     private bool _hasLoaded;
     private ObservableCollection<PersonCheckbox> _items = [];
     private ObservableCollection<PersonCheckbox> _filteredItems = [];
+
+    public PeopleSelectionViewModel()
+    {
+        RemovePerson = ReactiveCommand.Create<PersonCheckbox>(person => person.IsSelected = false);
+    }
 
     internal void LoadData()
     {
@@ -38,7 +63,12 @@ public class PeopleSelectionViewModel : INotifyPropertyChanged
             FullName = $"{o.FirstName} {o.LastName} {o.Nickname}"
         }));
 
-        FilteredItems = new ObservableCollection<PersonCheckbox>(Items.OrderByDescending(o => o.IsSelected));
+        foreach (var item in Items)
+        {
+            item.PropertyChanged += PersonSelectionChanged;
+        }
+
+        RefreshPeopleLists();
     }
 
     public string SearchText
@@ -72,24 +102,48 @@ public class PeopleSelectionViewModel : INotifyPropertyChanged
         }
     }
 
+    public ObservableCollection<PersonCheckbox> SelectedPeople { get; } = [];
+
+    public ReactiveCommand<PersonCheckbox, Unit> RemovePerson { get; }
+
     private void FilterItems()
     {
-        FilteredItems.Clear();
+        RefreshFilteredItems();
+    }
 
-        foreach (var item in Items)
+    private void PersonSelectionChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(PersonCheckbox.IsSelected))
         {
-            if (string.IsNullOrWhiteSpace(SearchText)
+            RefreshFilteredItems();
+            RefreshSelectedPeople();
+        }
+    }
+
+    private void RefreshPeopleLists()
+    {
+        RefreshFilteredItems();
+        RefreshSelectedPeople();
+    }
+
+    private void RefreshFilteredItems()
+    {
+        FilteredItems = new ObservableCollection<PersonCheckbox>(Items.Where(item =>
+            !item.IsSelected
+            && (string.IsNullOrWhiteSpace(SearchText)
                 || CultureInfo.InvariantCulture.CompareInfo.IndexOf(
                     item.FullName,
                     SearchText,
-                    CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0
-                || item.IsSelected)
-            {
-                FilteredItems.Add(item);
-            }
-        }
+                    CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0)));
+    }
 
-        FilteredItems = new ObservableCollection<PersonCheckbox>(FilteredItems.OrderByDescending(o => o.IsSelected));
+    private void RefreshSelectedPeople()
+    {
+        SelectedPeople.Clear();
+        foreach (var item in Items.Where(item => item.IsSelected))
+        {
+            SelectedPeople.Add(item);
+        }
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -122,6 +176,6 @@ public class PeopleSelectionViewModel : INotifyPropertyChanged
             }
         }
 
-        FilteredItems = new ObservableCollection<PersonCheckbox>(FilteredItems.OrderByDescending(o => o.IsSelected));
+        RefreshPeopleLists();
     }
 }

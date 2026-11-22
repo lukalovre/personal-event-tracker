@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:EventTracker.ViewModels" xmlns:d="http://schemas.microsoft.com/expression/blend/2008" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:uc="clr-namespace:EventTracker.Views;assembly=EventTracker" mc:Ignorable="d" x:DataType="vm:PeopleSelectionViewModel" x:Class="EventTracker.Views.PeopleSelectionView" xmlns:view="using:EventTracker.Views" x:CompileBindings="True">
-	<StackPanel>
-		<TextBox PlaceholderText = "People" Width="150" Text="{Binding SearchText}"/>
-		<ListBox Width="145" Height="100" FontSize="12" ItemsSource="{Binding FilteredItems}" SelectionMode="Multiple">
+	<Grid ColumnDefinitions="125,145" RowDefinitions="32,100" ColumnSpacing="0" Height="132">
+		<TextBox Grid.Row="0" Grid.Column="0" PlaceholderText="People" Width="125" Height="32" HorizontalAlignment="Left" Text="{Binding SearchText}"/>
+		<ListBox Grid.Row="1" Grid.Column="0" Width="125" Height="100" HorizontalAlignment="Left" FontSize="12" ItemsSource="{Binding FilteredItems}" SelectionMode="Multiple">
 			<ListBox.Styles>
 				<Style Selector="ListBoxItem">
 					<Setter Property="Padding" Value="2,0" />
@@ -13,5 +13,17 @@
 				</DataTemplate>
 			</ListBox.ItemTemplate>
 		</ListBox>
-	</StackPanel>
+		<ScrollViewer Grid.Row="0" Grid.Column="1" Grid.RowSpan="2" Width="145" VerticalScrollBarVisibility="Auto">
+			<ItemsControl x:Name="SelectedPeopleList" ItemsSource="{Binding SelectedPeople}">
+				<ItemsControl.ItemTemplate>
+					<DataTemplate>
+						<Grid ColumnDefinitions="Auto,*">
+							<Button Grid.Column="0" Content="×" Command="{Binding #SelectedPeopleList.DataContext.RemovePerson}" CommandParameter="{Binding}" Padding="2,0" Width="20" Height="20" />
+							<TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" FontSize="12" TextTrimming="CharacterEllipsis" />
+						</Grid>
+					</DataTemplate>
+				</ItemsControl.ItemTemplate>
+			</ItemsControl>
+		</ScrollViewer>
+	</Grid>
 </UserControl>
