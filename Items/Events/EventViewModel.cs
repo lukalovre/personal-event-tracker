@@ -139,6 +139,15 @@ public partial class EventViewModel : ViewModelBase
     public bool ShowPlatformInNewEvent => _settings.ShowPlatformInNewEvent;
     public bool ShowCommentInNewEvent => _settings.ShowCommentInNewEvent;
     public bool ShowPeopleInNewEvent => _settings.ShowPeopleInNewEvent;
+    public bool ShowChapterInEvent => _settings.ShowChapterInEvent;
+    public bool ShowRatingInEvent => _settings.ShowRatingInEvent;
+    public bool ShowDateInEvent => _settings.ShowDateInEvent;
+    public bool ShowAmountInEvent => _settings.ShowAmountInEvent;
+    public bool ShowBookmarkedInEvent => _settings.ShowBookmarkedInEvent;
+    public bool ShowCompletedInEvent => _settings.ShowCompletedInEvent;
+    public bool ShowPlatformInEvent => _settings.ShowPlatformInEvent;
+    public bool ShowCommentInEvent => _settings.ShowCommentInEvent;
+    public bool ShowPeopleInEvent => _settings.ShowPeopleInEvent;
 
     public PeopleSelectionViewModel People { get; }
 

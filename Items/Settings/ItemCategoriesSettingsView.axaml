@@ -53,6 +53,16 @@
                     <CheckBox Content="Platform" IsChecked="{Binding SelectedCategory.Settings.ShowPlatformInNewEvent}" />
                     <CheckBox Content="Comment" IsChecked="{Binding SelectedCategory.Settings.ShowCommentInNewEvent}" />
                     <CheckBox Content="People" IsChecked="{Binding SelectedCategory.Settings.ShowPeopleInNewEvent}" />
+                    <TextBlock Text="Event Fields" FontSize="18" FontWeight="Bold" Margin="0,12,0,6" />
+                    <CheckBox Content="Rating" IsChecked="{Binding SelectedCategory.Settings.ShowRatingInEvent}" />
+                    <CheckBox Content="Date" IsChecked="{Binding SelectedCategory.Settings.ShowDateInEvent}" />
+                    <CheckBox Content="Chapter" IsChecked="{Binding SelectedCategory.Settings.ShowChapterInEvent}" />
+                    <CheckBox Content="Amount" IsChecked="{Binding SelectedCategory.Settings.ShowAmountInEvent}" />
+                    <CheckBox Content="Bookmark" IsChecked="{Binding SelectedCategory.Settings.ShowBookmarkedInEvent}" />
+                    <CheckBox Content="Completed" IsChecked="{Binding SelectedCategory.Settings.ShowCompletedInEvent}" />
+                    <CheckBox Content="Platform" IsChecked="{Binding SelectedCategory.Settings.ShowPlatformInEvent}" />
+                    <CheckBox Content="Comment" IsChecked="{Binding SelectedCategory.Settings.ShowCommentInEvent}" />
+                    <CheckBox Content="People" IsChecked="{Binding SelectedCategory.Settings.ShowPeopleInEvent}" />
                 </StackPanel>
                 <Button Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Content="Save" Command="{Binding Save}" HorizontalAlignment="Left" Margin="0,8,0,0" />
             </Grid>

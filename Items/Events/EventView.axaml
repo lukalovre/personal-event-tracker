@@ -3,32 +3,36 @@
 		<TabControl>
 			<TabItem Header="Event">
 				<StackPanel Height="240">
-					<ComboBox ItemsSource="{Binding Events}" SelectedItem="{Binding SelectedEvent}" Margin="0,0,0,10">
+					<ComboBox ItemsSource="{Binding Events}" SelectedItem="{Binding SelectedEvent}" Margin="0,0,0,10" IsVisible="{Binding ShowDateInEvent}">
 						<ComboBox.ItemTemplate>
 							<DataTemplate>
 								<TextBlock Text="{Binding DateEnd, Converter={StaticResource DateTimeToStringConverter}, ConverterParameter=yyyy-MM-dd HH:mm}}" Width="130" />
 							</DataTemplate>
 						</ComboBox.ItemTemplate>
 					</ComboBox>
-					<view:StarRatingView Rating="{Binding SelectedEvent.Rating}" IsHitTestVisible="False" />
-					<StackPanel Orientation="Horizontal">
-						<CheckBox IsChecked="{Binding SelectedEvent.Bookmarked, Mode=TwoWay}">★</CheckBox>
-						<TextBlock Text="		" />
-						<CheckBox IsChecked="{Binding SelectedEvent.Completed, Mode=TwoWay}">Completed</CheckBox>
+					<view:StarRatingView Rating="{Binding SelectedEvent.Rating}" IsHitTestVisible="False" IsVisible="{Binding ShowRatingInEvent}" />
+					<StackPanel Orientation="Horizontal" IsVisible="{Binding ShowChapterInEvent}">
+						<TextBlock Text="Chapter	" VerticalAlignment="Center" />
+						<TextBlock Text="{Binding SelectedEvent.Chapter}" Width="100" />
 					</StackPanel>
 					<StackPanel Orientation="Horizontal">
+						<CheckBox IsVisible="{Binding ShowBookmarkedInEvent}" IsChecked="{Binding SelectedEvent.Bookmarked, Mode=TwoWay}">★</CheckBox>
+						<TextBlock Text="		" IsVisible="{Binding ShowBookmarkedInEvent}" />
+						<CheckBox IsVisible="{Binding ShowCompletedInEvent}" IsChecked="{Binding SelectedEvent.Completed, Mode=TwoWay}">Completed</CheckBox>
+					</StackPanel>
+					<StackPanel Orientation="Horizontal" IsVisible="{Binding ShowPeopleInEvent}">
 						<TextBlock Text="People		" />
 						<TextBlock Text="{Binding SelectedPersonString}" />
 					</StackPanel>
-					<StackPanel Orientation="Horizontal">
+					<StackPanel Orientation="Horizontal" IsVisible="{Binding ShowPlatformInEvent}">
 						<TextBlock Text="Platform	" VerticalAlignment="Center" />
 						<TextBlock Text="{Binding SelectedPlatformType}" Width="100" />
 					</StackPanel>
-					<StackPanel Orientation="Horizontal">
+					<StackPanel Orientation="Horizontal" IsVisible="{Binding ShowAmountInEvent}">
 						<TextBlock Text="Amount	" VerticalAlignment="Center" />
 						<TextBlock Text="{Binding SelectedEvent.Amount}" Width="100" />
 					</StackPanel>
-					<StackPanel Orientation="Horizontal">
+					<StackPanel Orientation="Horizontal" IsVisible="{Binding ShowCommentInEvent}">
 						<TextBlock Text="Comment	" VerticalAlignment="Top" />
 						<TextBox Text="{Binding SelectedEvent.Comment}" IsReadOnly="True" TextWrapping="Wrap" Width="300" Height="65" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
 					</StackPanel>

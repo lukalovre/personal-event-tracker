@@ -16,6 +16,15 @@ public record ItemSettings
     public bool ShowPlatformInNewEvent { get; set; } = true;
     public bool ShowCommentInNewEvent { get; set; } = true;
     public bool ShowPeopleInNewEvent { get; set; } = true;
+    public bool ShowChapterInEvent { get; set; } = true;
+    public bool ShowRatingInEvent { get; set; } = true;
+    public bool ShowDateInEvent { get; set; } = true;
+    public bool ShowAmountInEvent { get; set; } = true;
+    public bool ShowBookmarkedInEvent { get; set; } = true;
+    public bool ShowCompletedInEvent { get; set; } = true;
+    public bool ShowPlatformInEvent { get; set; } = true;
+    public bool ShowCommentInEvent { get; set; } = true;
+    public bool ShowPeopleInEvent { get; set; } = true;
     public bool DefaultNewItemCompleted { get; set; }
     public DateTime? DateTimeFilter { get; set; }
     public bool IsRelativeDateTimeFilter { get; set; }
