@@ -10,10 +10,7 @@
 							</DataTemplate>
 						</ComboBox.ItemTemplate>
 					</ComboBox>
-					<StackPanel Orientation="Horizontal">
-						<TextBlock Text="Rating		" />
-						<TextBlock Text="{Binding SelectedEvent.Rating}" />
-					</StackPanel>
+					<view:StarRatingView Rating="{Binding SelectedEvent.Rating}" IsHitTestVisible="False" />
 					<StackPanel Orientation="Horizontal">
 						<CheckBox IsChecked="{Binding SelectedEvent.Bookmarked, Mode=TwoWay}">★</CheckBox>
 						<TextBlock Text="		" />
