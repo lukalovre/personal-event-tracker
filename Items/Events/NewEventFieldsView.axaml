@@ -8,7 +8,7 @@
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" IsVisible="{Binding ShowDateInNewEvent}">
                     <CheckBox IsChecked="{Binding UseNewDate}" ToolTip.Tip="Set event date and time" />
-                    <TextBox Text="{Binding NewDate, Converter={StaticResource DateTimeToStringConverter}, ConverterParameter=yyyy-MM-dd HH:mm:ss}}" Width="200" />
+                    <TextBox Text="{Binding NewDate, Converter={StaticResource DateTimeToStringConverter}, ConverterParameter=yyyy-MM-dd HH:mm:ss}}" IsVisible="{Binding UseNewDate}" IsReadOnly="True" Width="200" />
                     <Button x:Name="DateTimePickerButton" Command="{Binding ToggleDateTimePicker}" ToolTip.Tip="Choose date and time" Width="34" Height="30">
                         <TextBlock Text="📅︎" FontSize="14" />
                     </Button>

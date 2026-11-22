@@ -313,6 +313,7 @@ public partial class EventViewModel : ViewModelBase
         }
 
         SelectedEvent.DateEnd = PendingEventDate.Value.Date.Add(PendingEventTime.Value);
+        IsEditDate = true;
         this.RaisePropertyChanged(nameof(NewDate));
         this.RaisePropertyChanged(nameof(SelectedEventDateTimeText));
         IsDateTimePickerOpen = false;
