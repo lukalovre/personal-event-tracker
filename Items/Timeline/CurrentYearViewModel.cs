@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia.Media.Imaging;
 using DynamicData;
 using EventTracker.Models;
@@ -30,6 +31,7 @@ public class CurrentYearViewModel : ViewModelBase, ILoadOnSelection
     private string? _selectedCategory;
     private bool _excludeMusic = true;
     private List<ISeries> _amountByType = [];
+    private int _refreshVersion;
 
     public CurrentYearViewModel(IDatasource datasource)
     {
@@ -37,15 +39,15 @@ public class CurrentYearViewModel : ViewModelBase, ILoadOnSelection
         _selectedYear = DateTime.Today.Year;
     }
 
-    public void LoadOnSelection()
+    public async Task LoadOnSelectionAsync()
     {
         if (_hasLoaded)
         {
             return;
         }
 
+        await RefreshReportAsync();
         _hasLoaded = true;
-        RefreshReport();
     }
 
     public ObservableCollection<PersonEventGridItem> Events { get; } = [];
@@ -145,15 +147,31 @@ public class CurrentYearViewModel : ViewModelBase, ILoadOnSelection
         Comment = SelectedGridItem.Comment;
     }
 
-    private void RefreshReport()
+    private async void RefreshReport()
     {
-        Events.Clear();
-        AmountByType = [];
-        TotalMinutes = 0;
+        await RefreshReportAsync();
+    }
+
+    private async Task RefreshReportAsync()
+    {
+        var refreshVersion = ++_refreshVersion;
         SelectedGridItem = null!;
 
-        Events.AddRange(LoadEvents());
-        AddPieSeries();
+        var report = await Task.Run(() =>
+        {
+            var events = LoadEvents(out var totalMinutes);
+            return (events, totalMinutes, Series: BuildPieSeries());
+        });
+
+        if (refreshVersion != _refreshVersion)
+        {
+            return;
+        }
+
+        Events.Clear();
+        Events.AddRange(report.events);
+        TotalMinutes = report.totalMinutes;
+        AmountByType = report.Series;
 
         YearName = SelectedYear.ToString();
         TotalHoursText = $"{TotalMinutes / 60d:F1} hours total";
@@ -177,34 +195,35 @@ public class CurrentYearViewModel : ViewModelBase, ILoadOnSelection
         return date.HasValue && date.Value.Year == SelectedYear;
     }
 
-    private List<PersonEventGridItem> LoadEvents()
+    private List<PersonEventGridItem> LoadEvents(out int totalMinutes)
     {
+        totalMinutes = 0;
         var events = new List<PersonEventGridItem>();
-        events.AddRange(GetEvents<Boardgame>());
-        events.AddRange(GetEvents<Book>());
-        events.AddRange(GetEvents<Clip>());
-        events.AddRange(GetEvents<Comic>());
-        events.AddRange(GetEvents<Concert>());
-        events.AddRange(GetEvents<DnD>());
-        events.AddRange(GetEvents<Game>());
-        events.AddRange(GetEvents<Location>());
-        events.AddRange(GetEvents<Magazine>());
-        events.AddRange(GetEvents<Movie>());
-        events.AddRange(GetEvents<Music>());
-        events.AddRange(GetEvents<Painting>());
-        events.AddRange(GetEvents<Pinball>());
-        events.AddRange(GetEvents<Song>());
-        events.AddRange(GetEvents<Standup>());
-        events.AddRange(GetEvents<Theatre>());
-        events.AddRange(GetEvents<TVShow>());
-        events.AddRange(GetEvents<Work>());
-        events.AddRange(GetEvents<Zoo>());
-        events.AddRange(GetEvents<Adventure>());
+        events.AddRange(GetEvents<Boardgame>(ref totalMinutes));
+        events.AddRange(GetEvents<Book>(ref totalMinutes));
+        events.AddRange(GetEvents<Clip>(ref totalMinutes));
+        events.AddRange(GetEvents<Comic>(ref totalMinutes));
+        events.AddRange(GetEvents<Concert>(ref totalMinutes));
+        events.AddRange(GetEvents<DnD>(ref totalMinutes));
+        events.AddRange(GetEvents<Game>(ref totalMinutes));
+        events.AddRange(GetEvents<Location>(ref totalMinutes));
+        events.AddRange(GetEvents<Magazine>(ref totalMinutes));
+        events.AddRange(GetEvents<Movie>(ref totalMinutes));
+        events.AddRange(GetEvents<Music>(ref totalMinutes));
+        events.AddRange(GetEvents<Painting>(ref totalMinutes));
+        events.AddRange(GetEvents<Pinball>(ref totalMinutes));
+        events.AddRange(GetEvents<Song>(ref totalMinutes));
+        events.AddRange(GetEvents<Standup>(ref totalMinutes));
+        events.AddRange(GetEvents<Theatre>(ref totalMinutes));
+        events.AddRange(GetEvents<TVShow>(ref totalMinutes));
+        events.AddRange(GetEvents<Work>(ref totalMinutes));
+        events.AddRange(GetEvents<Zoo>(ref totalMinutes));
+        events.AddRange(GetEvents<Adventure>(ref totalMinutes));
 
         return events.OrderByDescending(item => item.Date).ToList();
     }
 
-    private List<PersonEventGridItem> GetEvents<T>() where T : IItem
+    private List<PersonEventGridItem> GetEvents<T>(ref int totalMinutes) where T : IItem
     {
         var type = Helpers.GetClassName<T>();
         if (ExcludeMusic && type == Helpers.GetClassName<Music>())
@@ -225,7 +244,7 @@ public class CurrentYearViewModel : ViewModelBase, ILoadOnSelection
         foreach (var eventItem in eventList)
         {
             var minutes = (int)Math.Round(eventItem.Amount * Settings.Instance.GetItemSettigns<T>().AmountToMinutesModifier);
-            TotalMinutes += minutes;
+            totalMinutes += minutes;
         }
 
         return eventList
@@ -237,8 +256,9 @@ public class CurrentYearViewModel : ViewModelBase, ILoadOnSelection
             .ToList();
     }
 
-    private void AddPieSeries()
+    private List<ISeries> BuildPieSeries()
     {
+        var series = new List<ISeries>();
         var groupedMinutes = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
         AddMinutes<Boardgame>(groupedMinutes);
@@ -265,13 +285,15 @@ public class CurrentYearViewModel : ViewModelBase, ILoadOnSelection
         foreach (var entry in groupedMinutes.Where(entry => entry.Value > 0).OrderByDescending(entry => entry.Value))
         {
             var color = ChartColors.GetColor(entry.Key);
-            AmountByType.Add(new PieSeries<double>
+            series.Add(new PieSeries<double>
             {
                 Values = [Math.Round(entry.Value / 60d, 1)],
                 Name = entry.Key,
                 Fill = new SolidColorPaint(new SKColor(color.R, color.G, color.B))
             });
         }
+
+        return series;
     }
 
     private void AddMinutes<T>(Dictionary<string, int> groupedMinutes) where T : IItem

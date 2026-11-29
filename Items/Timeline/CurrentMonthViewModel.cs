@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia.Media.Imaging;
 using EventTracker.Models;
 using EventTracker.Models.Interfaces;
@@ -34,6 +35,7 @@ public class CurrentMonthViewModel : ViewModelBase, ILoadOnSelection
     private List<ISeries> _amountByType = [];
     private List<ISeries> _yearProgress = [];
     private List<Axis> _yearProgressXAxes = [];
+    private int _refreshVersion;
 
     public CurrentMonthViewModel(IDatasource datasource)
     {
@@ -44,15 +46,15 @@ public class CurrentMonthViewModel : ViewModelBase, ILoadOnSelection
         _selectedYear = DateTime.Today.Year;
     }
 
-    public void LoadOnSelection()
+    public async Task LoadOnSelectionAsync()
     {
         if (_hasLoaded)
         {
             return;
         }
 
+        await RefreshReportAsync();
         _hasLoaded = true;
-        RefreshReport();
     }
 
     public ObservableCollection<PersonEventGridItem> Events { get; } = [];
@@ -173,16 +175,37 @@ public class CurrentMonthViewModel : ViewModelBase, ILoadOnSelection
         Comment = SelectedGridItem.Comment;
     }
 
-    private void RefreshReport()
+    private async void RefreshReport()
     {
-        Events.Clear();
-        AmountByType = [];
-        TotalMinutes = 0;
+        await RefreshReportAsync();
+    }
+
+    private async Task RefreshReportAsync()
+    {
+        var refreshVersion = ++_refreshVersion;
         SelectedGridItem = null!;
 
-        Events.AddRange(LoadEvents());
-        AddPieSeries();
-        AddYearProgressSeries();
+        var report = await Task.Run(() =>
+        {
+            var events = LoadEvents(out var totalMinutes);
+            return (
+                events,
+                totalMinutes,
+                AmountByType: BuildPieSeries(),
+                YearProgress: BuildYearProgressSeries());
+        });
+
+        if (refreshVersion != _refreshVersion)
+        {
+            return;
+        }
+
+        Events.Clear();
+        Events.AddRange(report.events);
+        TotalMinutes = report.totalMinutes;
+        AmountByType = report.AmountByType;
+        YearProgress = report.YearProgress.Series;
+        YearProgressXAxes = report.YearProgress.Axes;
 
         MonthName = SelectedMonth;
         TotalHoursText = $"{TotalMinutes / 60d:F1} hours total";
@@ -213,34 +236,35 @@ public class CurrentMonthViewModel : ViewModelBase, ILoadOnSelection
             && date.Value.Month == SelectedPeriod.Month;
     }
 
-    private List<PersonEventGridItem> LoadEvents()
+    private List<PersonEventGridItem> LoadEvents(out int totalMinutes)
     {
+        totalMinutes = 0;
         var events = new List<PersonEventGridItem>();
-        events.AddRange(GetEvents<Boardgame>());
-        events.AddRange(GetEvents<Book>());
-        events.AddRange(GetEvents<Clip>());
-        events.AddRange(GetEvents<Comic>());
-        events.AddRange(GetEvents<Concert>());
-        events.AddRange(GetEvents<DnD>());
-        events.AddRange(GetEvents<Game>());
-        events.AddRange(GetEvents<Location>());
-        events.AddRange(GetEvents<Magazine>());
-        events.AddRange(GetEvents<Movie>());
-        events.AddRange(GetEvents<Music>());
-        events.AddRange(GetEvents<Painting>());
-        events.AddRange(GetEvents<Pinball>());
-        events.AddRange(GetEvents<Song>());
-        events.AddRange(GetEvents<Standup>());
-        events.AddRange(GetEvents<Theatre>());
-        events.AddRange(GetEvents<TVShow>());
-        events.AddRange(GetEvents<Work>());
-        events.AddRange(GetEvents<Zoo>());
-        events.AddRange(GetEvents<Adventure>());
+        events.AddRange(GetEvents<Boardgame>(ref totalMinutes));
+        events.AddRange(GetEvents<Book>(ref totalMinutes));
+        events.AddRange(GetEvents<Clip>(ref totalMinutes));
+        events.AddRange(GetEvents<Comic>(ref totalMinutes));
+        events.AddRange(GetEvents<Concert>(ref totalMinutes));
+        events.AddRange(GetEvents<DnD>(ref totalMinutes));
+        events.AddRange(GetEvents<Game>(ref totalMinutes));
+        events.AddRange(GetEvents<Location>(ref totalMinutes));
+        events.AddRange(GetEvents<Magazine>(ref totalMinutes));
+        events.AddRange(GetEvents<Movie>(ref totalMinutes));
+        events.AddRange(GetEvents<Music>(ref totalMinutes));
+        events.AddRange(GetEvents<Painting>(ref totalMinutes));
+        events.AddRange(GetEvents<Pinball>(ref totalMinutes));
+        events.AddRange(GetEvents<Song>(ref totalMinutes));
+        events.AddRange(GetEvents<Standup>(ref totalMinutes));
+        events.AddRange(GetEvents<Theatre>(ref totalMinutes));
+        events.AddRange(GetEvents<TVShow>(ref totalMinutes));
+        events.AddRange(GetEvents<Work>(ref totalMinutes));
+        events.AddRange(GetEvents<Zoo>(ref totalMinutes));
+        events.AddRange(GetEvents<Adventure>(ref totalMinutes));
 
         return events.OrderByDescending(item => item.Date).ToList();
     }
 
-    private List<PersonEventGridItem> GetEvents<T>() where T : IItem
+    private List<PersonEventGridItem> GetEvents<T>(ref int totalMinutes) where T : IItem
     {
         var type = Helpers.GetClassName<T>();
         if (ExcludeMusic && type == Helpers.GetClassName<Music>())
@@ -262,7 +286,7 @@ public class CurrentMonthViewModel : ViewModelBase, ILoadOnSelection
         {
             var item = itemList.First(item => item.ID == eventItem.ItemID);
             var minutes = (int)Math.Round(eventItem.Amount * Settings.Instance.GetItemSettigns<T>().AmountToMinutesModifier);
-            TotalMinutes += minutes;
+            totalMinutes += minutes;
         }
 
         return eventList
@@ -274,8 +298,9 @@ public class CurrentMonthViewModel : ViewModelBase, ILoadOnSelection
             .ToList();
     }
 
-    private void AddPieSeries()
+    private List<ISeries> BuildPieSeries()
     {
+        var series = new List<ISeries>();
         var groupedMinutes = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
         AddMinutes<Boardgame>(groupedMinutes);
@@ -302,13 +327,15 @@ public class CurrentMonthViewModel : ViewModelBase, ILoadOnSelection
         foreach (var entry in groupedMinutes.Where(entry => entry.Value > 0).OrderByDescending(entry => entry.Value))
         {
             var color = ChartColors.GetColor(entry.Key);
-            AmountByType.Add(new PieSeries<double>
+            series.Add(new PieSeries<double>
             {
                 Values = [Math.Round(entry.Value / 60d, 1)],
                 Name = entry.Key,
                 Fill = new SolidColorPaint(new SKColor(color.R, color.G, color.B))
             });
         }
+
+        return series;
     }
 
     private void AddMinutes<T>(Dictionary<string, int> groupedMinutes) where T : IItem
@@ -327,7 +354,7 @@ public class CurrentMonthViewModel : ViewModelBase, ILoadOnSelection
         groupedMinutes[type] = minutes;
     }
 
-    private void AddYearProgressSeries()
+    private (List<ISeries> Series, List<Axis> Axes) BuildYearProgressSeries()
     {
         var monthlyMinutes = new double[12];
 
@@ -357,8 +384,8 @@ public class CurrentMonthViewModel : ViewModelBase, ILoadOnSelection
             .ToList();
         var color = ChartColors.GetColor(_selectedCategory ?? "Year progress");
 
-        YearProgressXAxes =
-        [
+        var axes = new List<Axis>
+        {
             new Axis
             {
                 Labels = labels,
@@ -367,9 +394,10 @@ public class CurrentMonthViewModel : ViewModelBase, ILoadOnSelection
                 TicksPaint = new SolidColorPaint(new SKColor(35, 35, 35)),
                 TicksAtCenter = true
             }
-        ];
-        YearProgress =
-        [
+        };
+        var series =
+        new List<ISeries>
+        {
             new ColumnSeries<double>
             {
                 Name = _selectedCategory ?? "All Items",
@@ -378,7 +406,8 @@ public class CurrentMonthViewModel : ViewModelBase, ILoadOnSelection
                 DataLabelsPosition = LiveChartsCore.Measure.DataLabelsPosition.Top,
                 DataLabelsFormatter = point => point.Coordinate.PrimaryValue.ToString("F1")
             }
-        ];
+        };
+        return (series, axes);
     }
 
     private void AddMonthlyMinutes<T>(double[] monthlyMinutes) where T : IItem

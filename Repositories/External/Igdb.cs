@@ -16,7 +16,7 @@ public class Igdb
     public static async Task<IgdbItem> GetItem(string igdbUrl)
     {
         var keyFilePath = Paths.GetAPIKeyFilePath(API_KEY_FILE_NAME);
-        var lines = File.ReadAllLines(keyFilePath);
+        var lines = await File.ReadAllLinesAsync(keyFilePath);
 
         if (lines.Length == 0)
         {
@@ -59,7 +59,7 @@ public class Igdb
     public static async Task<IgdbItem> GetItemById(string igdbUrl)
     {
         var keyFilePath = Paths.GetAPIKeyFilePath(API_KEY_FILE_NAME);
-        var lines = File.ReadAllLines(keyFilePath);
+        var lines = await File.ReadAllLinesAsync(keyFilePath);
 
         if (lines.Length == 0)
         {

@@ -1,5 +1,6 @@
 using System;
 using System.Reactive;
+using System.Reactive.Linq;
 using ReactiveUI;
 
 namespace EventTracker.ViewModels;
@@ -10,16 +11,34 @@ public class GridFilterViewModel : ViewModelBase
     {
         _dataGrid = dataGrid;
         Search = ReactiveCommand.Create(SearchAction);
-        Reload = ReactiveCommand.Create(ReloadAction);
+        Reload = ReactiveCommand.CreateFromTask(_dataGrid.ReloadDataAsync);
+        Reload.Subscribe(count => GridCountItems = count);
+        Reload.ThrownExceptions.Subscribe(exception => ReloadError = exception.Message);
+        Reload.IsExecuting.Subscribe(isExecuting => IsReloading = isExecuting);
     }
 
     private IDataGrid _dataGrid;
 
     public ReactiveCommand<Unit, Unit> Search { get; }
-    public ReactiveCommand<Unit, Unit> Reload { get; }
+    public ReactiveCommand<Unit, int> Reload { get; }
     private int _gridCountItems;
 
     public bool ShowYearFilter { get; set; } = true;
+
+    private string _reloadError = string.Empty;
+    private bool _isReloading;
+
+    public string ReloadError
+    {
+        get => _reloadError;
+        private set => this.RaiseAndSetIfChanged(ref _reloadError, value);
+    }
+
+    public bool IsReloading
+    {
+        get => _isReloading;
+        private set => this.RaiseAndSetIfChanged(ref _isReloading, value);
+    }
 
     public int GridCountItems
     {
@@ -39,7 +58,7 @@ public class GridFilterViewModel : ViewModelBase
             }
 
             this.RaiseAndSetIfChanged(ref _searchText, searchText);
-            GridCountItems = _dataGrid.ReloadData();
+            ReloadGrid();
         }
     }
 
@@ -53,7 +72,7 @@ public class GridFilterViewModel : ViewModelBase
         set
         {
             this.RaiseAndSetIfChanged(ref _isYearFilterEnabled, value);
-            GridCountItems = _dataGrid.ReloadData();
+            ReloadGrid();
         }
     }
 
@@ -69,7 +88,7 @@ public class GridFilterViewModel : ViewModelBase
 
     private void YearFilterChanged()
     {
-        GridCountItems = _dataGrid.ReloadData();
+        ReloadGrid();
     }
 
     private void SearchAction()
@@ -80,5 +99,12 @@ public class GridFilterViewModel : ViewModelBase
     private void ReloadAction()
     {
         SearchText = string.Empty;
+        ReloadGrid();
+    }
+
+    private void ReloadGrid()
+    {
+        ReloadError = string.Empty;
+        Reload.Execute().Subscribe();
     }
 }

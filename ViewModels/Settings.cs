@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Repositories;
 
@@ -22,6 +24,9 @@ public class Settings
     };
 
     private static Settings? _instance;
+    private static readonly object _initializationLock = new();
+    private static readonly SemaphoreSlim _saveLock = new(1, 1);
+    private static Task? _initializationTask;
     internal static event Action? Saved;
 
     public static Settings Instance
@@ -30,6 +35,14 @@ public class Settings
         {
             _instance ??= Load();
             return _instance;
+        }
+    }
+
+    internal static Task InitializeAsync()
+    {
+        lock (_initializationLock)
+        {
+            return _initializationTask ??= Task.Run(() => _instance ??= Load());
         }
     }
 
@@ -47,10 +60,22 @@ public class Settings
         return settings;
     }
 
-    internal static void Save()
+    internal static async Task SaveAsync()
     {
-        var text = JsonConvert.SerializeObject(Instance, Formatting.Indented);
-        File.WriteAllText(Paths.SettingsFilePath, text);
+        await _saveLock.WaitAsync();
+        try
+        {
+            await Task.Run(() =>
+            {
+                var text = JsonConvert.SerializeObject(Instance, Formatting.Indented);
+                File.WriteAllText(Paths.SettingsFilePath, text);
+            });
+        }
+        finally
+        {
+            _saveLock.Release();
+        }
+
         Saved?.Invoke();
     }
 

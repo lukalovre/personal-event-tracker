@@ -102,7 +102,7 @@ public class Imdb
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
         var keyFilePath = Paths.GetAPIKeyFilePath(API_KEY_FILE_NAME);
-        var apiKey = File.ReadAllText(keyFilePath);
+        var apiKey = await File.ReadAllTextAsync(keyFilePath);
 
         var response = await client.GetAsync($"?i={imdbID}&apikey={apiKey}");
         var imdbData = await response.Content.ReadFromJsonAsync<ImdbData>();

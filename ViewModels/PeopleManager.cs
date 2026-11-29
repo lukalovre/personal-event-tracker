@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using EventTracker.Models;
@@ -9,23 +10,27 @@ namespace EventTracker.ViewModels;
 
 public class PeopleManager
 {
-    private static PeopleManager _instance = null!;
-    private readonly IDatasource _datasource = null!;
-    private readonly List<Person> _peopleList = [];
-
-    private PeopleManager() { }
+    private static PeopleManager? _instance;
+    private readonly IDatasource _datasource;
 
     private PeopleManager(IDatasource datasource)
     {
         _datasource = datasource;
-        _peopleList = _datasource.GetList<Person>(Helpers.GetClassName<Person>()).ToList();
     }
 
-    public static PeopleManager Instance => _instance ??= new PeopleManager(new TsvDatasource());
+    public static PeopleManager Instance => _instance
+        ?? throw new InvalidOperationException("PeopleManager must be initialized with the application datasource.");
+
+    public static void Initialize(IDatasource datasource)
+    {
+        _instance = new PeopleManager(datasource);
+    }
+
+    private List<Person> PeopleList => _datasource.GetList<Person>(Helpers.GetClassName<Person>());
 
     public List<PersonComboBoxItem> GetComboboxList()
     {
-        return _peopleList
+        return PeopleList
             .Select(o => new PersonComboBoxItem(o.ID, o.FirstName, o.LastName, o.Nickname))
             .ToList();
     }
@@ -51,7 +56,7 @@ public class PeopleManager
 
     public string GetDisplayName(int id)
     {
-        var person = _peopleList.First(o => o.ID == id);
+        var person = PeopleList.First(o => o.ID == id);
 
         if (!string.IsNullOrWhiteSpace(person.Nickname))
         {

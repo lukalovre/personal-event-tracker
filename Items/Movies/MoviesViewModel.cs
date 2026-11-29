@@ -48,13 +48,7 @@ public partial class MoviesViewModel(IDatasource datasource, IExternal<Movie> ex
         DirectorGridList.Clear();
         DirectorGridList.AddRange(await LoadDataByDirector());
 
-        LoadItemsAndEvents(out List<Movie> itemList, out List<Event> eventList);
-        var cinemaMovies = eventList
-            .Where(o => string.Equals(o.Platform, "Cinema", System.StringComparison.OrdinalIgnoreCase))
-            .OrderByDescending(o => o.DateEnd)
-            .DistinctBy(o => o.ItemID)
-            .Select(e => Convert(e, itemList.First(m => m.ID == e.ItemID), eventList.Where(o => o.ItemID == e.ItemID)))
-            .ToList();
+        var cinemaMovies = await LoadCinemaMoviesAsync();
 
         CinemaMovies.Clear();
         CinemaMovies.AddRange(cinemaMovies);
@@ -72,13 +66,7 @@ public partial class MoviesViewModel(IDatasource datasource, IExternal<Movie> ex
 
         if (tabHeader == "Cinema")
         {
-            LoadItemsAndEvents(out List<Movie> itemList, out List<Event> eventList);
-            var cinemaMovies = eventList
-                .Where(o => string.Equals(o.Platform, "Cinema", System.StringComparison.OrdinalIgnoreCase))
-                .OrderByDescending(o => o.DateEnd)
-                .DistinctBy(o => o.ItemID)
-                .Select(e => Convert(e, itemList.First(m => m.ID == e.ItemID), eventList.Where(o => o.ItemID == e.ItemID)))
-                .ToList();
+            var cinemaMovies = await LoadCinemaMoviesAsync();
 
             CinemaMovies.Clear();
             CinemaMovies.AddRange(cinemaMovies);
@@ -98,31 +86,47 @@ public partial class MoviesViewModel(IDatasource datasource, IExternal<Movie> ex
         };
     }
 
-    private async Task<List<DiretorGridItem>> LoadDataByDirector()
+    private Task<List<DiretorGridItem>> LoadDataByDirector()
     {
-        var resultGrid = new List<DiretorGridItem>();
-
-        LoadItemsAndEvents(out List<Movie> itemList, out List<Event> eventList);
-
-        var directorList = itemList.DistinctBy(o => o.Director).Select(o => o.Director);
-
-        foreach (var director in directorList)
+        return Task.Run(() =>
         {
-            var movieList = itemList.Where(o => o.Director == director);
-            var minutesAuthor = 0;
+            var resultGrid = new List<DiretorGridItem>();
 
-            foreach (var movie in movieList)
+            LoadItemsAndEvents(out List<Movie> itemList, out List<Event> eventList);
+
+            var directorList = itemList.DistinctBy(o => o.Director).Select(o => o.Director);
+
+            foreach (var director in directorList)
             {
-                var minutesMovie = eventList.Where(o => o.ItemID == movie.ID).Sum(o => o.Amount);
-                minutesAuthor += minutesMovie;
+                var movieList = itemList.Where(o => o.Director == director);
+                var minutesAuthor = 0;
+
+                foreach (var movie in movieList)
+                {
+                    var minutesMovie = eventList.Where(o => o.ItemID == movie.ID).Sum(o => o.Amount);
+                    minutesAuthor += minutesMovie;
+                }
+
+                var gridItem = new DiretorGridItem(1, director, minutesAuthor, movieList.Count());
+                resultGrid.Add(gridItem);
             }
 
-            var gridItem = new DiretorGridItem(1, director, minutesAuthor, movieList.Count());
-            resultGrid.Add(gridItem);
-        }
+            return resultGrid.OrderByDescending(o => o.Minutes).ToList();
+        });
+    }
 
-        resultGrid = resultGrid.OrderByDescending(o => o.Minutes).ToList();
-        return resultGrid;
+    private Task<List<MovieGridItem>> LoadCinemaMoviesAsync()
+    {
+        return Task.Run(() =>
+        {
+            LoadItemsAndEvents(out List<Movie> itemList, out List<Event> eventList);
+            return eventList
+                .Where(o => string.Equals(o.Platform, "Cinema", System.StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(o => o.DateEnd)
+                .DistinctBy(o => o.ItemID)
+                .Select(e => Convert(e, itemList.First(m => m.ID == e.ItemID), eventList.Where(o => o.ItemID == e.ItemID)))
+                .ToList();
+        });
     }
 
     protected override string GetFilterByOnNewItem()

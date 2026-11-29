@@ -55,60 +55,75 @@ public partial class PeopleViewModel : ItemViewModel<Person, PersonGridItem>, ID
     {
         await base.ReloadDataAsync();
 
-        _hasLoadedPeopleGrid = false;
+        var (people, tags, birthdays, missingBirthdays, activePeople) = await Task.Run(() =>
+        {
+            _hasLoadedPeopleGrid = false;
+            var loadedPeople = LoadPeople();
+            return (
+                loadedPeople,
+                LoadExistingTags(),
+                LoadBirthdays(),
+                loadedPeople.Where(person => string.IsNullOrWhiteSpace(person.Birthday)).ToList(),
+                loadedPeople.Where(person => HasTag(person.Tags, "Active")).ToList());
+        });
+
         PeopleGrid.Clear();
-        PeopleGrid.AddRange(LoadPeople());
+        PeopleGrid.AddRange(people);
         ExistingTags.Clear();
-        ExistingTags.AddRange(LoadExistingTags());
+        ExistingTags.AddRange(tags);
         BirthdaysGrid.Clear();
-        BirthdaysGrid.AddRange(LoadBirthdays());
+        BirthdaysGrid.AddRange(birthdays);
         MissingBirthdaysGrid.Clear();
-        MissingBirthdaysGrid.AddRange(LoadPeople().Where(person => string.IsNullOrWhiteSpace(person.Birthday)));
+        MissingBirthdaysGrid.AddRange(missingBirthdays);
         ActivePeopleGrid.Clear();
-        ActivePeopleGrid.AddRange(LoadPeople().Where(person => HasTag(person.Tags, "Active")));
+        ActivePeopleGrid.AddRange(activePeople);
     }
 
-    protected override Task LoadGridTabData(string? tabHeader)
+    protected override async Task LoadGridTabData(string? tabHeader)
     {
         LoadItemsAndEvents(out _, out _);
 
         switch (tabHeader)
         {
             case "Birthdays":
-                BirthdaysGrid.AddRange(LoadBirthdays());
+                BirthdaysGrid.AddRange(await Task.Run(LoadBirthdays));
                 if (BirthdaysGrid.Count > 0)
                 {
                     SelectedBirthdayGridItem = BirthdaysGrid[0];
                 }
 
-                return Task.CompletedTask;
+                return;
             case "All":
-                PeopleGrid.AddRange(LoadPeople());
-                ExistingTags.AddRange(LoadExistingTags());
+                var (people, tags) = await Task.Run(() => (LoadPeople(), LoadExistingTags()));
+                PeopleGrid.AddRange(people);
+                ExistingTags.AddRange(tags);
                 if (PeopleGrid.Count > 0)
                 {
                     SelectedPersonGridItem = PeopleGrid[0];
                 }
 
-                return Task.CompletedTask;
+                return;
             case "Missing BDay":
-                MissingBirthdaysGrid.AddRange(LoadPeople().Where(person => string.IsNullOrWhiteSpace(person.Birthday)));
+                MissingBirthdaysGrid.AddRange(await Task.Run(() =>
+                    LoadPeople().Where(person => string.IsNullOrWhiteSpace(person.Birthday)).ToList()));
                 if (MissingBirthdaysGrid.Count > 0)
                 {
                     SelectedPersonGridItem = MissingBirthdaysGrid[0];
                 }
 
-                return Task.CompletedTask;
+                return;
             case "Active":
-                ActivePeopleGrid.AddRange(LoadPeople().Where(person => HasTag(person.Tags, "Active")));
+                ActivePeopleGrid.AddRange(await Task.Run(() =>
+                    LoadPeople().Where(person => HasTag(person.Tags, "Active")).ToList()));
                 if (ActivePeopleGrid.Count > 0)
                 {
                     SelectedPersonGridItem = ActivePeopleGrid[0];
                 }
 
-                return Task.CompletedTask;
+                return;
             default:
-                return base.LoadGridTabData(tabHeader);
+                await base.LoadGridTabData(tabHeader);
+                return;
         }
     }
 
@@ -304,10 +319,11 @@ public partial class PeopleViewModel : ItemViewModel<Person, PersonGridItem>, ID
         }
     }
 
-    int IDataGrid.ReloadData()
+    async Task<int> IDataGrid.ReloadDataAsync()
     {
+        var people = await Task.Run(LoadPeople);
         PeopleGrid.Clear();
-        PeopleGrid.AddRange(LoadPeople());
+        PeopleGrid.AddRange(people);
         return PeopleGrid.Count;
     }
 
@@ -317,13 +333,13 @@ public partial class PeopleViewModel : ItemViewModel<Person, PersonGridItem>, ID
         return people;
     }
 
-    public void SelectedPersonChanged()
+    public async void SelectedPersonChanged()
     {
         if (SelectedPersonGridItem == null)
         {
             return;
         }
 
-        PersonEventsViewModel.LoadData(SelectedPersonGridItem.ID);
+        await PersonEventsViewModel.LoadDataAsync(SelectedPersonGridItem.ID);
     }
 }

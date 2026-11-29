@@ -67,20 +67,22 @@ public partial class ComicsViewModel(IDatasource datasource, IExternal<Comic> ex
         return tabHeader == "Comics" ? ComicsList.Count : base.GetLoadedGridCount(tabHeader);
     }
 
-    private async Task<List<ComicGridItem>> LoadDataByComic()
+    private Task<List<ComicGridItem>> LoadDataByComic()
     {
-        var resultGrid = new List<ComicGridItem>();
-
-        LoadItemsAndEvents(out List<Comic> itemList, out List<Event> eventList);
-
-        foreach (var comic in itemList)
+        return Task.Run(() =>
         {
-            var pagesPerComic = eventList.Where(o => o.ItemID == comic.ID).Sum(o => o.Amount);
-            var gridItem = new ComicGridItem(comic.ID, comic.Title, comic.Writer, null, pagesPerComic, null, DateTime.MinValue);
-            resultGrid.Add(gridItem);
-        }
+            var resultGrid = new List<ComicGridItem>();
 
-        resultGrid = resultGrid.OrderByDescending(o => o.Pages).ToList();
-        return resultGrid;
+            LoadItemsAndEvents(out List<Comic> itemList, out List<Event> eventList);
+
+            foreach (var comic in itemList)
+            {
+                var pagesPerComic = eventList.Where(o => o.ItemID == comic.ID).Sum(o => o.Amount);
+                var gridItem = new ComicGridItem(comic.ID, comic.Title, comic.Writer, null, pagesPerComic, null, DateTime.MinValue);
+                resultGrid.Add(gridItem);
+            }
+
+            return resultGrid.OrderByDescending(o => o.Pages).ToList();
+        });
     }
 }

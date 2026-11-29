@@ -27,7 +27,7 @@ public partial class MainWindow : Window
         AddHandler(TabControl.SelectionChangedEvent, OnTabSelectionChanged, RoutingStrategies.Bubble);
     }
 
-    private void OnLoaded(object? sender, RoutedEventArgs e)
+    private async void OnLoaded(object? sender, RoutedEventArgs e)
     {
         var primaryScreen = Screens.Primary;
         if (primaryScreen is not null)
@@ -43,14 +43,27 @@ public partial class MainWindow : Window
 
         WindowState = WindowState.Maximized;
 
-        var mainTabControl = (Content as Control)?.GetVisualDescendants().OfType<TabControl>().FirstOrDefault();
-        if (mainTabControl?.SelectedItem is not TabItem selectedTab)
+        if (DataContext is not MainWindowViewModel mainViewModel)
         {
             return;
         }
 
-        LoadSelectedTab(selectedTab);
-        UpdateSelectedGridCount(selectedTab);
+        await mainViewModel.InitializeAsync();
+        mainViewModel.BeginLoading("Preparing the selected view...");
+
+        try
+        {
+            var mainTabControl = (Content as Control)?.GetVisualDescendants().OfType<TabControl>().FirstOrDefault();
+            if (mainTabControl?.SelectedItem is TabItem selectedTab)
+            {
+                await LoadSelectedTabAsync(selectedTab);
+                UpdateSelectedGridCount(selectedTab);
+            }
+        }
+        finally
+        {
+            mainViewModel.CompleteLoading();
+        }
     }
 
     private async Task<string?> OpenLocalHtmlFileAsync()
@@ -136,28 +149,44 @@ public partial class MainWindow : Window
         previewWindow.Show(this);
     }
 
-    private void ItemTabControl_OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    private async void ItemTabControl_OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (e.Source != sender
-            || sender is not TabControl { SelectedItem: TabItem selectedTab })
+            || sender is not TabControl { SelectedItem: TabItem selectedTab }
+            || DataContext is not MainWindowViewModel { IsDataReady: true } mainViewModel
+            || mainViewModel.IsLoading)
         {
             return;
         }
 
-        LoadSelectedTab(selectedTab);
-        UpdateSelectedGridCount(selectedTab);
+        await LoadTabAsync(selectedTab, mainViewModel);
     }
 
-    private void OnTabSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    private async void OnTabSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (e.Source is TabControl { SelectedItem: TabItem selectedTab })
+        if (e.Source is TabControl { SelectedItem: TabItem selectedTab }
+            && DataContext is MainWindowViewModel { IsDataReady: true } mainViewModel
+            && !mainViewModel.IsLoading)
         {
-            LoadSelectedTab(selectedTab);
-            UpdateSelectedGridCount(selectedTab);
+            await LoadTabAsync(selectedTab, mainViewModel);
         }
     }
 
-    private void LoadSelectedTab(TabItem selectedTab)
+    private async Task LoadTabAsync(TabItem selectedTab, MainWindowViewModel mainViewModel)
+    {
+        mainViewModel.BeginLoading($"Loading {selectedTab.Header}...");
+        try
+        {
+            await LoadSelectedTabAsync(selectedTab);
+            UpdateSelectedGridCount(selectedTab);
+        }
+        finally
+        {
+            mainViewModel.CompleteLoading();
+        }
+    }
+
+    private async Task LoadSelectedTabAsync(TabItem selectedTab)
     {
         if (selectedTab.Header?.ToString() == "My"
             && selectedTab.Content is TabControl myTabs
@@ -170,16 +199,16 @@ public partial class MainWindow : Window
             switch (selectedMyTabHeader)
             {
                 case "D&D":
-                    mainViewModel.DnDViewModel.LoadDefaultGridOnSelection();
+                    await mainViewModel.DnDViewModel.LoadDefaultGridOnSelectionAsync();
                     break;
                 case "People":
-                    mainViewModel.PeopleViewModel.LoadGridOnSelection("Birthdays");
+                    await mainViewModel.PeopleViewModel.LoadGridOnSelectionAsync("Birthdays");
                     break;
                 case "Adventures":
-                    mainViewModel.AdventuresViewModel.LoadDefaultGridOnSelection();
+                    await mainViewModel.AdventuresViewModel.LoadDefaultGridOnSelectionAsync();
                     break;
                 default:
-                    mainViewModel.WorkViewModel.LoadDefaultGridOnSelection();
+                    await mainViewModel.WorkViewModel.LoadDefaultGridOnSelectionAsync();
                     break;
             }
 
@@ -192,7 +221,7 @@ public partial class MainWindow : Window
                 ?? tabControl.Items.OfType<TabItem>().FirstOrDefault();
             if (childTab is not null)
             {
-                LoadSelectedTab(childTab);
+                await LoadSelectedTabAsync(childTab);
             }
 
             return;
@@ -206,19 +235,14 @@ public partial class MainWindow : Window
         if (selectedTab.Content is UserControl
             && content.DataContext is ILoadGridOnSelection defaultGridViewModel)
         {
-            defaultGridViewModel.LoadDefaultGridOnSelection();
-            return;
-        }
-
-        if (content is not DataGrid && !content.GetVisualDescendants().OfType<DataGrid>().Any())
-        {
+            await defaultGridViewModel.LoadDefaultGridOnSelectionAsync();
             return;
         }
 
         var nestedTabControl = content.GetVisualDescendants().OfType<TabControl>().FirstOrDefault();
         if (nestedTabControl?.SelectedItem is TabItem nestedTab)
         {
-            LoadSelectedTab(nestedTab);
+            await LoadSelectedTabAsync(nestedTab);
             return;
         }
 
@@ -226,16 +250,25 @@ public partial class MainWindow : Window
         {
             if (selectedTab.Content is UserControl)
             {
-                gridViewModel.LoadDefaultGridOnSelection();
+                await gridViewModel.LoadDefaultGridOnSelectionAsync();
             }
             else
             {
-                gridViewModel.LoadGridOnSelection(selectedTab.Header?.ToString());
+                await gridViewModel.LoadGridOnSelectionAsync(selectedTab.Header?.ToString());
             }
+
+            return;
         }
-        else if (content.DataContext is ILoadOnSelection viewModel)
+
+        if (content.DataContext is ILoadOnSelection selectionViewModel)
         {
-            viewModel.LoadOnSelection();
+            await selectionViewModel.LoadOnSelectionAsync();
+            return;
+        }
+
+        if (content is not DataGrid && !content.GetVisualDescendants().OfType<DataGrid>().Any())
+        {
+            return;
         }
     }
 

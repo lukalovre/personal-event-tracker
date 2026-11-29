@@ -1,18 +1,20 @@
+using System.Threading.Tasks;
+
 namespace EventTracker.ViewModels;
 
 public interface IDataGrid : ILoadOnSelection
 {
-    public int ReloadData();
+    public Task<int> ReloadDataAsync();
     public void SelectFirstItem();
 }
 
 public interface ILoadOnSelection
 {
-    public void LoadOnSelection();
+    public Task LoadOnSelectionAsync();
 }
 
 public interface ILoadGridOnSelection
 {
-    public void LoadGridOnSelection(string? tabHeader);
-    public void LoadDefaultGridOnSelection();
+    public Task LoadGridOnSelectionAsync(string? tabHeader);
+    public Task LoadDefaultGridOnSelectionAsync();
 }

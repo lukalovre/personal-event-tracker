@@ -44,8 +44,8 @@ where TGridItem : IGridItem
         EventViewModel = new EventViewModel(Events, _settings.PlatformTypes, _settings);
 
         AddItemClick = ReactiveCommand.CreateFromTask(AddItemClickAction);
-        AddEventClick = ReactiveCommand.Create(AddEventClickAction);
-        UpdateItemClick = ReactiveCommand.Create(UpdateItemClickAction);
+        AddEventClick = ReactiveCommand.CreateFromTask(AddEventClickAction);
+        UpdateItemClick = ReactiveCommand.CreateFromTask(UpdateItemClickAction);
 
         OpenLink = ReactiveCommand.Create(OpenLinkAction);
         Search = ReactiveCommand.Create(SearchAction);
@@ -60,14 +60,6 @@ where TGridItem : IGridItem
         SelectedItem = (TItem)Activator.CreateInstance(typeof(TItem))!;
 
         IsFullAmount = _settings.IsFullAmountDefaultValue;
-    }
-
-    protected DateTime? DateTimeFilter
-    {
-        get
-        {
-            return _settings.DateTimeFilter ?? new DateTime(GridFilterViewModel.YearFilter, 1, 1);
-        }
     }
 
     protected virtual string DefaultGridTabHeader => "★";
@@ -92,6 +84,7 @@ where TGridItem : IGridItem
     protected List<Event> _eventList = [];
     private bool _hasLoadedItemsAndEvents;
     private bool _hasLoadedGridData;
+    private readonly object _loadedDataLock = new();
     private List<(TGridItem Item, DateTime? DateEnd, string SearchableText)> _gridData = [];
     private TItem _newItem = default!;
     private Bitmap? _itemImage;
@@ -111,6 +104,7 @@ where TGridItem : IGridItem
     private int _addAmount;
     private string _addAmountString = string.Empty;
     private int _selectedRightTabIndex;
+    private int _gridReloadVersion;
 
     public EventViewModel EventViewModel { get; }
     public GridFilterViewModel GridFilterViewModel { get; }
@@ -351,10 +345,10 @@ where TGridItem : IGridItem
             Bookmarked = _settings.DefaultNewItemBookmarked
         };
 
-        FilterByNewItem();
+        await FilterByNewItemAsync();
     }
 
-    private void FilterByNewItem()
+    private async Task FilterByNewItemAsync()
     {
         var filterByOnNewItem = GetFilterByOnNewItem();
 
@@ -364,7 +358,7 @@ where TGridItem : IGridItem
         }
 
         GridFilterViewModel.SearchText = filterByOnNewItem;
-        ReloadData();
+        await ReloadDataAsync();
     }
 
     protected virtual string GetFilterByOnNewItem()
@@ -486,7 +480,7 @@ where TGridItem : IGridItem
             LocationID = NewEvent.LocationID
         };
 
-        _datasource.Add(NewItem, newEvent);
+        await _datasource.AddAsync(NewItem, newEvent);
         var newItemId = NewItem.ID;
 
         await ReloadDataAsync();
@@ -518,7 +512,7 @@ where TGridItem : IGridItem
         IsDateTimePickerOpen = false;
     }
 
-    private void UpdateItemClickAction()
+    private async Task UpdateItemClickAction()
     {
         if (SelectedItem is null)
         {
@@ -530,8 +524,8 @@ where TGridItem : IGridItem
             return;
         }
 
-        _datasource.Update(SelectedItem);
-        ReloadData();
+        await _datasource.UpdateAsync(SelectedItem);
+        await ReloadDataAsync();
         ClearNewItemControls();
     }
 
@@ -618,7 +612,7 @@ where TGridItem : IGridItem
         }
     }
 
-    private void AddEventClickAction()
+    private async Task AddEventClickAction()
     {
         var lastEvent = Events.MaxBy(o => o.DateEnd) ?? Events.LastOrDefault();
 
@@ -659,27 +653,31 @@ where TGridItem : IGridItem
             LocationID = eventForm.LocationID ?? lastEvent?.LocationID
         };
 
-        _datasource.Add(SelectedItem, newEvent);
+        await _datasource.AddAsync(SelectedItem, newEvent);
 
-        ReloadData();
-        ClearNewItemControls();
-    }
-
-    protected async void ReloadData()
-    {
         await ReloadDataAsync();
+        ClearNewItemControls();
     }
 
     protected virtual async Task ReloadDataAsync()
     {
-        LoadItemsAndEvents(out _, out _, realLoad: true);
-
+        var filters = GetFilterSnapshot();
+        var (gridItems, bookmarkedItems) = await Task.Run(() =>
+        {
+            lock (_loadedDataLock)
+            {
+                LoadItemsAndEvents(out _, out _, realLoad: true);
+                return (
+                    LoadDataCore(filters.SearchText, false, filters.YearFilter, filters.IsYearFilterEnabled),
+                    LoadDataBookmarked());
+            }
+        });
         GridItems.Clear();
-        GridItems.AddRange(await LoadData());
+        GridItems.AddRange(gridItems);
         GridFilterViewModel.GridCountItems = GridItems.Count;
 
         GridItemsBookmarked.Clear();
-        GridItemsBookmarked.AddRange(LoadDataBookmarked());
+        GridItemsBookmarked.AddRange(bookmarkedItems);
     }
 
     private void ClearNewItemControls()
@@ -692,46 +690,71 @@ where TGridItem : IGridItem
 
     internal Task<List<TGridItem>> LoadData(string searchText = null!, bool skipFilters = false)
     {
-        LoadItemsAndEvents(out _, out _);
+        var filters = GetFilterSnapshot();
+        return Task.Run(() => LoadDataCore(
+            searchText ?? filters.SearchText,
+            skipFilters,
+            filters.YearFilter,
+            filters.IsYearFilterEnabled));
+    }
 
-        searchText ??= GridFilterViewModel.SearchText;
-        searchText = searchText.Trim();
-        if (searchText.Length < 3)
-        {
-            searchText = string.Empty;
-        }
-        var result = GetGridData();
+    private (string SearchText, int YearFilter, bool IsYearFilterEnabled) GetFilterSnapshot()
+    {
+        return (
+            GridFilterViewModel.SearchText,
+            GridFilterViewModel.YearFilter,
+            GridFilterViewModel.IsYearFilterEnabled);
+    }
 
-        if (!skipFilters
-            && GridFilterViewModel.IsYearFilterEnabled
-            && DateTimeFilter.HasValue
-            && DateTimeFilter != DateTime.MinValue)
+    private List<TGridItem> LoadDataCore(
+        string searchText,
+        bool skipFilters,
+        int yearFilter,
+        bool isYearFilterEnabled)
+    {
+        lock (_loadedDataLock)
         {
-            if (_settings.IsRelativeDateTimeFilter)
+            LoadItemsAndEvents(out _, out _);
+
+            searchText = searchText.Trim();
+            if (searchText.Length < 3)
             {
-                var startOfToday = DateTime.Today;
+                searchText = string.Empty;
+            }
+            var result = GetGridData();
+
+            DateTime? dateTimeFilter = _settings.DateTimeFilter ?? new DateTime(yearFilter, 1, 1);
+            if (!skipFilters
+                && isYearFilterEnabled
+                && dateTimeFilter.HasValue
+                && dateTimeFilter != DateTime.MinValue)
+            {
+                if (_settings.IsRelativeDateTimeFilter)
+                {
+                    var startOfToday = DateTime.Today;
+                    result = result
+                        .Where(o => o.DateEnd.HasValue && o.DateEnd.Value >= startOfToday)
+                        .ToList();
+                }
+                else
+                {
+                    result = result
+                        .Where(o => o.DateEnd.HasValue
+                            && o.DateEnd.Value >= dateTimeFilter.Value
+                            && o.DateEnd.Value < new DateTime(dateTimeFilter.Value.Year + 1, 1, 1))
+                        .ToList();
+                }
+            }
+
+            if (!skipFilters && !string.IsNullOrWhiteSpace(searchText))
+            {
                 result = result
-                    .Where(o => o.DateEnd.HasValue && o.DateEnd.Value >= startOfToday)
+                    .Where(o => o.SearchableText.Contains(searchText, StringComparison.InvariantCultureIgnoreCase))
                     .ToList();
             }
-            else
-            {
-                result = result
-                    .Where(o => o.DateEnd.HasValue
-                        && o.DateEnd.Value >= DateTimeFilter.Value
-                        && o.DateEnd.Value < new DateTime(DateTimeFilter.Value.Year + 1, 1, 1))
-                    .ToList();
-            }
-        }
 
-        if (!skipFilters && !string.IsNullOrWhiteSpace(searchText))
-        {
-            result = result
-            .Where(o => o.SearchableText.Contains(searchText, StringComparison.InvariantCultureIgnoreCase))
-            .ToList();
+            return result.Select(o => o.Item).ToList();
         }
-
-        return Task.FromResult(result.Select(o => o.Item).ToList());
     }
 
     private List<(TGridItem Item, DateTime? DateEnd, string SearchableText)> GetGridData()
@@ -760,43 +783,49 @@ where TGridItem : IGridItem
 
     protected void LoadItemsAndEvents(out List<TItem> itemList, out List<Event> eventList, bool realLoad = false)
     {
-        if (realLoad || !_hasLoadedItemsAndEvents)
+        lock (_loadedDataLock)
         {
-            var type = Helpers.GetClassName<TItem>();
-            _itemList = _datasource.GetList<TItem>(type);
-            _eventList = _datasource.GetEventList(type);
-            _hasLoadedItemsAndEvents = true;
-            _hasLoadedGridData = false;
-            _gridData.Clear();
-        }
+            if (realLoad || !_hasLoadedItemsAndEvents)
+            {
+                var type = Helpers.GetClassName<TItem>();
+                _itemList = _datasource.GetList<TItem>(type);
+                _eventList = _datasource.GetEventList(type);
+                _hasLoadedItemsAndEvents = true;
+                _hasLoadedGridData = false;
+                _gridData.Clear();
+            }
 
-        itemList = _itemList;
-        eventList = _eventList;
+            itemList = _itemList;
+            eventList = _eventList;
+        }
     }
 
     protected List<TGridItem> LoadDataBookmarked(int? yearsAgo = null)
     {
-        LoadItemsAndEvents(out _, out _);
+        lock (_loadedDataLock)
+        {
+            LoadItemsAndEvents(out _, out _);
 
-        var dateFilter = yearsAgo.HasValue
-            ? DateTime.Now.AddYears(-yearsAgo.Value)
-            : DateTime.MaxValue;
+            var dateFilter = yearsAgo.HasValue
+                ? DateTime.Now.AddYears(-yearsAgo.Value)
+                : DateTime.MaxValue;
 
-        return _eventList
-            .OrderByDescending(o => o.DateEnd)
-            .DistinctBy(o => o.ItemID)
-            .OrderBy(o => o.DateEnd)
-            .Where(o => o.DateEnd.HasValue && o.DateEnd.Value <= dateFilter)
-            .Where(o => o.Bookmarked)
-            .Select(
-                o =>
-                    Convert(
-                        o,
-                        _itemList.First(m => m.ID == o.ItemID),
-                        _eventList.Where(e => e.ItemID == o.ItemID)
-                    )
-            )
-            .ToList();
+            return _eventList
+                .OrderByDescending(o => o.DateEnd)
+                .DistinctBy(o => o.ItemID)
+                .OrderBy(o => o.DateEnd)
+                .Where(o => o.DateEnd.HasValue && o.DateEnd.Value <= dateFilter)
+                .Where(o => o.Bookmarked)
+                .Select(
+                    o =>
+                        Convert(
+                            o,
+                            _itemList.First(m => m.ID == o.ItemID),
+                            _eventList.Where(e => e.ItemID == o.ItemID)
+                        )
+                )
+                .ToList();
+        }
     }
 
     protected virtual TGridItem Convert(Event e, TItem i, IEnumerable<Event> events)
@@ -878,28 +907,41 @@ where TGridItem : IGridItem
         }
     }
 
-    public void LoadOnSelection()
+    public Task LoadOnSelectionAsync()
     {
-        LoadGridOnSelection(null);
+        return LoadGridOnSelectionAsync(null);
     }
 
-    public async void LoadGridOnSelection(string? tabHeader)
+    public async Task LoadGridOnSelectionAsync(string? tabHeader)
     {
         var tabKey = tabHeader ?? DefaultGridTabHeader;
-        if (!_loadedGridTabs.Add(tabKey))
+        if (_loadedGridTabs.Contains(tabKey))
         {
             return;
         }
 
-        People.LoadData();
-        EventViewModel.People.LoadData();
-        await LoadGridTabData(tabKey);
-        GridFilterViewModel.GridCountItems = GetLoadedGridCount(tabKey);
+        _loadedGridTabs.Add(tabKey);
+        var isLoaded = false;
+        try
+        {
+            People.LoadData();
+            EventViewModel.People.LoadData();
+            await LoadGridTabData(tabKey);
+            GridFilterViewModel.GridCountItems = GetLoadedGridCount(tabKey);
+            isLoaded = true;
+        }
+        finally
+        {
+            if (!isLoaded)
+            {
+                _loadedGridTabs.Remove(tabKey);
+            }
+        }
     }
 
-    public void LoadDefaultGridOnSelection()
+    public Task LoadDefaultGridOnSelectionAsync()
     {
-        LoadGridOnSelection(DefaultGridTabHeader);
+        return LoadGridOnSelectionAsync(DefaultGridTabHeader);
     }
 
     protected virtual async Task LoadGridTabData(string? tabHeader)
@@ -907,7 +949,7 @@ where TGridItem : IGridItem
         if (string.Equals(tabHeader, "★", StringComparison.Ordinal))
         {
             LoadItemsAndEvents(out _, out _);
-            GridItemsBookmarked.AddRange(LoadDataBookmarked());
+            GridItemsBookmarked.AddRange(await Task.Run(() => LoadDataBookmarked()));
 
             if (GridItemsBookmarked.Count > 0)
             {
@@ -939,11 +981,18 @@ where TGridItem : IGridItem
         return GridItems;
     }
 
-    int IDataGrid.ReloadData()
+    async Task<int> IDataGrid.ReloadDataAsync()
     {
+        var reloadVersion = ++_gridReloadVersion;
         var selectedGrid = GetSelectedGrid();
+        var items = await LoadData();
+        if (reloadVersion != _gridReloadVersion)
+        {
+            return selectedGrid.Count;
+        }
+
         selectedGrid.Clear();
-        selectedGrid.AddRange(LoadData().Result);
+        selectedGrid.AddRange(items);
         return selectedGrid.Count;
     }
 }

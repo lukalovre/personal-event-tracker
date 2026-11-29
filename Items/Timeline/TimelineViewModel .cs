@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia.Media.Imaging;
 using EventTracker.Models;
 using EventTracker.Models.Interfaces;
@@ -39,16 +40,17 @@ public partial class TimelineViewModel : ViewModelBase, ILoadOnSelection
         _datasource = datasource;
     }
 
-    public void LoadOnSelection()
+    public async Task LoadOnSelectionAsync()
     {
         if (_hasLoaded)
         {
             return;
         }
 
-        _hasLoaded = true;
+        var events = await Task.Run(LoadEvents);
         Events.Clear();
-        Events.AddRange(LoadEvents());
+        Events.AddRange(events);
+        _hasLoaded = true;
     }
 
     public PersonEventGridItem SelectedGridItem

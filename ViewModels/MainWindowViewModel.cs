@@ -1,36 +1,186 @@
-﻿using EventTracker.Repositories;
+using System;
+using System.Threading.Tasks;
+using EventTracker.Repositories;
+using ReactiveUI;
 using Repositories;
 
 namespace EventTracker.ViewModels;
 
-public class MainWindowViewModel(IDatasource datasource) : ViewModelBase
+public class MainWindowViewModel : ViewModelBase
 {
-    public MoviesViewModel MoviesViewModel { get; } = new MoviesViewModel(datasource, new MovieExternal());
-    public StandupViewModel StandupViewModel { get; } = new StandupViewModel(datasource, new StandupExternal());
-    public TheatreViewModel TheatreViewModel { get; } = new TheatreViewModel(datasource);
-    public MusicViewModel MusicViewModel { get; } = new MusicViewModel(datasource, new MusicExternal());
-    public WorkViewModel WorkViewModel { get; } = new WorkViewModel(datasource);
-    public BooksViewModel BooksViewModel { get; } = new BooksViewModel(datasource, new BookExtetrnal());
-    public ComicsViewModel ComicsViewModel { get; } = new ComicsViewModel(datasource, new ComicExtetrnal());
-    public GamesViewModel GamesViewModel { get; } = new GamesViewModel(datasource, new GameExtetrnal());
-    public TVShowsViewModel TVShowsViewModel { get; } = new TVShowsViewModel(datasource, new TVShowExternal());
-    public ClipsViewModel ClipsViewModel { get; } = new ClipsViewModel(datasource, new ClipsExternal());
-    public SongsViewModel SongsViewModel { get; } = new SongsViewModel(datasource, new SongExternal());
-    public ZooViewModel ZooViewModel { get; } = new ZooViewModel(datasource);
-    public MagazinesViewModel MagazinesViewModel { get; } = new MagazinesViewModel(datasource);
-    public BoardgamesViewModel BoardgamesViewModel { get; } = new BoardgamesViewModel(datasource);
-    public DnDViewModel DnDViewModel { get; } = new DnDViewModel(datasource);
-    public ClassicalViewModel ClassicalViewModel { get; } = new ClassicalViewModel(datasource, new ClassicalExternal());
-    public PaintingsViewModel PaintingsViewModel { get; } = new PaintingsViewModel(datasource);
-    public PinballViewModel PinballViewModel { get; } = new PinballViewModel(datasource);
-    public PeopleViewModel PeopleViewModel { get; } = new PeopleViewModel(datasource);
-    public ConcertsViewModel ConcertsViewModel { get; } = new ConcertsViewModel(datasource);
-    public LocationsViewModel LocationsViewModel { get; } = new LocationsViewModel(datasource);
-    public AdventuresViewModel AdventuresViewModel { get; } = new AdventuresViewModel(datasource);
-    public TimelineViewModel TimelineViewModel { get; } = new TimelineViewModel(datasource);
-    public CurrentMonthViewModel CurrentMonthViewModel { get; } = new CurrentMonthViewModel(datasource);
-    public CurrentYearViewModel CurrentYearViewModel { get; } = new CurrentYearViewModel(datasource);
-    public YearlyTrendsViewModel YearlyTrendsViewModel { get; } = new YearlyTrendsViewModel(datasource);
-    public YearlyTrendsSettingsViewModel YearlyTrendsSettingsViewModel { get; } = new YearlyTrendsSettingsViewModel();
-    public ItemCategoriesSettingsViewModel ItemCategoriesSettingsViewModel { get; } = new ItemCategoriesSettingsViewModel();
+    private readonly IDatasource _datasource;
+    private bool _isLoading = true;
+    private bool _isDataReady;
+    private bool _isLoadingIndeterminate = true;
+    private double _loadingProgress;
+    private string _loadingMessage = "Loading Settings.json...";
+
+    public MainWindowViewModel(IDatasource datasource)
+    {
+        _datasource = datasource;
+        PeopleManager.Initialize(datasource);
+    }
+
+    public MoviesViewModel MoviesViewModel { get; private set; } = null!;
+    public StandupViewModel StandupViewModel { get; private set; } = null!;
+    public TheatreViewModel TheatreViewModel { get; private set; } = null!;
+    public MusicViewModel MusicViewModel { get; private set; } = null!;
+    public WorkViewModel WorkViewModel { get; private set; } = null!;
+    public BooksViewModel BooksViewModel { get; private set; } = null!;
+    public ComicsViewModel ComicsViewModel { get; private set; } = null!;
+    public GamesViewModel GamesViewModel { get; private set; } = null!;
+    public TVShowsViewModel TVShowsViewModel { get; private set; } = null!;
+    public ClipsViewModel ClipsViewModel { get; private set; } = null!;
+    public SongsViewModel SongsViewModel { get; private set; } = null!;
+    public ZooViewModel ZooViewModel { get; private set; } = null!;
+    public MagazinesViewModel MagazinesViewModel { get; private set; } = null!;
+    public BoardgamesViewModel BoardgamesViewModel { get; private set; } = null!;
+    public DnDViewModel DnDViewModel { get; private set; } = null!;
+    public ClassicalViewModel ClassicalViewModel { get; private set; } = null!;
+    public PaintingsViewModel PaintingsViewModel { get; private set; } = null!;
+    public PinballViewModel PinballViewModel { get; private set; } = null!;
+    public PeopleViewModel PeopleViewModel { get; private set; } = null!;
+    public ConcertsViewModel ConcertsViewModel { get; private set; } = null!;
+    public LocationsViewModel LocationsViewModel { get; private set; } = null!;
+    public AdventuresViewModel AdventuresViewModel { get; private set; } = null!;
+    public TimelineViewModel TimelineViewModel { get; private set; } = null!;
+    public CurrentMonthViewModel CurrentMonthViewModel { get; private set; } = null!;
+    public CurrentYearViewModel CurrentYearViewModel { get; private set; } = null!;
+    public YearlyTrendsViewModel YearlyTrendsViewModel { get; private set; } = null!;
+    public YearlyTrendsSettingsViewModel YearlyTrendsSettingsViewModel { get; private set; } = null!;
+    public ItemCategoriesSettingsViewModel ItemCategoriesSettingsViewModel { get; private set; } = null!;
+
+    public bool IsLoading
+    {
+        get => _isLoading;
+        private set => this.RaiseAndSetIfChanged(ref _isLoading, value);
+    }
+
+    public bool IsDataReady
+    {
+        get => _isDataReady;
+        private set => this.RaiseAndSetIfChanged(ref _isDataReady, value);
+    }
+
+    public bool IsLoadingIndeterminate
+    {
+        get => _isLoadingIndeterminate;
+        private set => this.RaiseAndSetIfChanged(ref _isLoadingIndeterminate, value);
+    }
+
+    public double LoadingProgress
+    {
+        get => _loadingProgress;
+        private set => this.RaiseAndSetIfChanged(ref _loadingProgress, value);
+    }
+
+    public string LoadingMessage
+    {
+        get => _loadingMessage;
+        private set => this.RaiseAndSetIfChanged(ref _loadingMessage, value);
+    }
+
+    public async Task InitializeAsync()
+    {
+        IsLoading = true;
+        IsLoadingIndeterminate = true;
+        LoadingProgress = 0;
+        LoadingMessage = "Loading Settings.json...";
+
+        await Settings.InitializeAsync();
+        CreateFeatureViewModels();
+
+        LoadingMessage = "Loading master cached data...";
+        IsLoadingIndeterminate = false;
+
+        var progress = new Progress<MasterCacheLoadProgress>(status =>
+        {
+            LoadingMessage = status.Message;
+            LoadingProgress = status.TotalFiles == 0
+                ? 100
+                : status.FilesLoaded * 100d / status.TotalFiles;
+        });
+
+        await _datasource.InitializeAsync(progress);
+        LoadingProgress = 100;
+        LoadingMessage = "Master cache ready.";
+    }
+
+    private void CreateFeatureViewModels()
+    {
+        MoviesViewModel = new MoviesViewModel(_datasource, new MovieExternal());
+        StandupViewModel = new StandupViewModel(_datasource, new StandupExternal());
+        TheatreViewModel = new TheatreViewModel(_datasource);
+        MusicViewModel = new MusicViewModel(_datasource, new MusicExternal());
+        WorkViewModel = new WorkViewModel(_datasource);
+        BooksViewModel = new BooksViewModel(_datasource, new BookExtetrnal());
+        ComicsViewModel = new ComicsViewModel(_datasource, new ComicExtetrnal());
+        GamesViewModel = new GamesViewModel(_datasource, new GameExtetrnal());
+        TVShowsViewModel = new TVShowsViewModel(_datasource, new TVShowExternal());
+        ClipsViewModel = new ClipsViewModel(_datasource, new ClipsExternal());
+        SongsViewModel = new SongsViewModel(_datasource, new SongExternal());
+        ZooViewModel = new ZooViewModel(_datasource);
+        MagazinesViewModel = new MagazinesViewModel(_datasource);
+        BoardgamesViewModel = new BoardgamesViewModel(_datasource);
+        DnDViewModel = new DnDViewModel(_datasource);
+        ClassicalViewModel = new ClassicalViewModel(_datasource, new ClassicalExternal());
+        PaintingsViewModel = new PaintingsViewModel(_datasource);
+        PinballViewModel = new PinballViewModel(_datasource);
+        PeopleViewModel = new PeopleViewModel(_datasource);
+        ConcertsViewModel = new ConcertsViewModel(_datasource);
+        LocationsViewModel = new LocationsViewModel(_datasource);
+        AdventuresViewModel = new AdventuresViewModel(_datasource);
+        TimelineViewModel = new TimelineViewModel(_datasource);
+        CurrentMonthViewModel = new CurrentMonthViewModel(_datasource);
+        CurrentYearViewModel = new CurrentYearViewModel(_datasource);
+        YearlyTrendsViewModel = new YearlyTrendsViewModel(_datasource);
+        YearlyTrendsSettingsViewModel = new YearlyTrendsSettingsViewModel();
+        ItemCategoriesSettingsViewModel = new ItemCategoriesSettingsViewModel();
+
+        this.RaisePropertyChanged(nameof(MoviesViewModel));
+        this.RaisePropertyChanged(nameof(StandupViewModel));
+        this.RaisePropertyChanged(nameof(TheatreViewModel));
+        this.RaisePropertyChanged(nameof(MusicViewModel));
+        this.RaisePropertyChanged(nameof(WorkViewModel));
+        this.RaisePropertyChanged(nameof(BooksViewModel));
+        this.RaisePropertyChanged(nameof(ComicsViewModel));
+        this.RaisePropertyChanged(nameof(GamesViewModel));
+        this.RaisePropertyChanged(nameof(TVShowsViewModel));
+        this.RaisePropertyChanged(nameof(ClipsViewModel));
+        this.RaisePropertyChanged(nameof(SongsViewModel));
+        this.RaisePropertyChanged(nameof(ZooViewModel));
+        this.RaisePropertyChanged(nameof(MagazinesViewModel));
+        this.RaisePropertyChanged(nameof(BoardgamesViewModel));
+        this.RaisePropertyChanged(nameof(DnDViewModel));
+        this.RaisePropertyChanged(nameof(ClassicalViewModel));
+        this.RaisePropertyChanged(nameof(PaintingsViewModel));
+        this.RaisePropertyChanged(nameof(PinballViewModel));
+        this.RaisePropertyChanged(nameof(PeopleViewModel));
+        this.RaisePropertyChanged(nameof(ConcertsViewModel));
+        this.RaisePropertyChanged(nameof(LocationsViewModel));
+        this.RaisePropertyChanged(nameof(AdventuresViewModel));
+        this.RaisePropertyChanged(nameof(TimelineViewModel));
+        this.RaisePropertyChanged(nameof(CurrentMonthViewModel));
+        this.RaisePropertyChanged(nameof(CurrentYearViewModel));
+        this.RaisePropertyChanged(nameof(YearlyTrendsViewModel));
+        this.RaisePropertyChanged(nameof(YearlyTrendsSettingsViewModel));
+        this.RaisePropertyChanged(nameof(ItemCategoriesSettingsViewModel));
+    }
+
+    public void BeginLoading(string message)
+    {
+        IsLoading = true;
+        IsDataReady = false;
+        IsLoadingIndeterminate = true;
+        LoadingMessage = message;
+    }
+
+    public void CompleteLoading()
+    {
+        IsLoading = false;
+        IsDataReady = true;
+        IsLoadingIndeterminate = false;
+        LoadingProgress = 100;
+        LoadingMessage = string.Empty;
+    }
 }

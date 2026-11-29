@@ -68,30 +68,32 @@ public partial class BooksViewModel(IDatasource datasource, IExternal<Book> exte
         return tabHeader == "Authors" ? BookAuthorList.Count : base.GetLoadedGridCount(tabHeader);
     }
 
-    private async Task<List<AuthorGridItem>> LoadDataByAuthor()
+    private Task<List<AuthorGridItem>> LoadDataByAuthor()
     {
-        var resultGrid = new List<AuthorGridItem>();
-
-        LoadItemsAndEvents(out List<Book> itemList, out List<Event> eventList);
-
-        var authorList = itemList.DistinctBy(o => o.Author).Select(o => o.Author);
-
-        foreach (var author in authorList)
+        return Task.Run(() =>
         {
-            var bookList = itemList.Where(o => o.Author == author);
-            var pagesAuthor = 0;
+            var resultGrid = new List<AuthorGridItem>();
 
-            foreach (var book in bookList)
+            LoadItemsAndEvents(out List<Book> itemList, out List<Event> eventList);
+
+            var authorList = itemList.DistinctBy(o => o.Author).Select(o => o.Author);
+
+            foreach (var author in authorList)
             {
-                var pagesBook = eventList.Where(o => o.ItemID == book.ID).Sum(o => o.Amount);
-                pagesAuthor += pagesBook;
+                var bookList = itemList.Where(o => o.Author == author);
+                var pagesAuthor = 0;
+
+                foreach (var book in bookList)
+                {
+                    var pagesBook = eventList.Where(o => o.ItemID == book.ID).Sum(o => o.Amount);
+                    pagesAuthor += pagesBook;
+                }
+
+                var gridItem = new AuthorGridItem(1, author, pagesAuthor, bookList.Count());
+                resultGrid.Add(gridItem);
             }
 
-            var gridItem = new AuthorGridItem(1, author, pagesAuthor, bookList.Count());
-            resultGrid.Add(gridItem);
-        }
-
-        resultGrid = resultGrid.OrderByDescending(o => o.Pages).ToList();
-        return resultGrid;
+            return resultGrid.OrderByDescending(o => o.Pages).ToList();
+        });
     }
 }

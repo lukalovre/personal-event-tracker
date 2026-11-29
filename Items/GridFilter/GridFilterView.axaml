@@ -1,12 +1,14 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:EventTracker.ViewModels" xmlns:d="http://schemas.microsoft.com/expression/blend/2008" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:uc="clr-namespace:EventTracker.Views;assembly=EventTracker" mc:Ignorable="d" x:DataType="vm:GridFilterViewModel" x:Class="EventTracker.Views.GridFilterView" xmlns:view="using:EventTracker.Views" x:CompileBindings="True">
 	<Border Background="Teal" BorderBrush="Black" BorderThickness="1" CornerRadius="3" Padding="2" Margin="2">
-		<StackPanel Orientation="Horizontal">
+		<StackPanel Orientation="Horizontal" Spacing="2">
 			<TextBlock Text="{Binding GridCountItems}" Margin="3" VerticalAlignment="Center" Width="35"/>
 			<TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="Filter" Width="150" Margin="1" KeyDown="SearchTextBox_OnKeyDown"/>
 			<Button Command="{Binding Search}" HotKey="Enter" Margin="1"><view:SearchIconView /></Button>
 			<NumericUpDown Value="{Binding YearFilter}" Increment="1" Margin="1" IsVisible="{Binding ShowYearFilter}" IsEnabled="{Binding IsYearFilterEnabled}" />
 			<CheckBox IsChecked="{Binding IsYearFilterEnabled}" IsVisible="{Binding ShowYearFilter}" VerticalAlignment="Center"></CheckBox>
 			<Button Command="{Binding Reload}" HotKey="Enter" Margin="1">↺</Button>
+			<ProgressBar IsIndeterminate="True" IsVisible="{Binding IsReloading}" Width="45" Height="5" VerticalAlignment="Center" />
+			<TextBlock Text="{Binding ReloadError}" Foreground="Red" VerticalAlignment="Center" />
 		</StackPanel>
 	</Border>
 </UserControl>

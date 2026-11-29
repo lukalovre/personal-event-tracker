@@ -1,5 +1,6 @@
 using System.Reactive;
 using System.Collections.ObjectModel;
+using System.Threading.Tasks;
 using ReactiveUI;
 
 namespace EventTracker.ViewModels;
@@ -14,7 +15,7 @@ public class YearlyTrendsSettingsViewModel : ViewModelBase
         Categories = _settings.Categories;
         MoveUp = ReactiveCommand.Create<YearlyTrendsCategorySetting>(MoveUpAction);
         MoveDown = ReactiveCommand.Create<YearlyTrendsCategorySetting>(MoveDownAction);
-        Save = ReactiveCommand.Create(SaveAction);
+        Save = ReactiveCommand.CreateFromTask(SaveAction);
     }
 
     public ObservableCollection<YearlyTrendsCategorySetting> Categories { get; }
@@ -40,9 +41,9 @@ public class YearlyTrendsSettingsViewModel : ViewModelBase
         }
     }
 
-    private void SaveAction()
+    private async Task SaveAction()
     {
         _settings.Normalize();
-        Settings.Save();
+        await Settings.SaveAsync();
     }
 }

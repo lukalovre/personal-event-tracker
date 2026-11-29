@@ -2,6 +2,7 @@ using System;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Reactive;
+using System.Threading.Tasks;
 using ReactiveUI;
 
 namespace EventTracker.ViewModels;
@@ -48,7 +49,7 @@ public class ItemCategoriesSettingsViewModel : ViewModelBase
         AmountTypes = Enum.GetValues<eAmountType>();
         DateTimeFilterOptions = ["No filter", "Earliest date", "Last 24 hours"];
         SelectedCategory = Categories[0];
-        Save = ReactiveCommand.Create(SaveAction);
+        Save = ReactiveCommand.CreateFromTask(SaveAction);
     }
 
     public ObservableCollection<ItemCategorySettingsEditor> Categories { get; }
@@ -62,13 +63,13 @@ public class ItemCategoriesSettingsViewModel : ViewModelBase
         set => this.RaiseAndSetIfChanged(ref _selectedCategory, value);
     }
 
-    private void SaveAction()
+    private async Task SaveAction()
     {
         foreach (var category in Categories)
         {
             Settings.Instance.ItemSettings[category.Name] = category.Settings;
         }
 
-        Settings.Save();
+        await Settings.SaveAsync();
     }
 }

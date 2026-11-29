@@ -19,9 +19,10 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            var datasource = new TsvDatasource();
             desktop.MainWindow = new MainWindow
             {
-                DataContext = new MainWindowViewModel(new TsvDatasource()),
+                DataContext = new MainWindowViewModel(datasource),
                 WindowStartupLocation = WindowStartupLocation.Manual
             };
         }

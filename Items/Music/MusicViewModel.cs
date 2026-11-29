@@ -105,19 +105,24 @@ public partial class MusicViewModel(IDatasource datasource, IExternal<Music> ext
     {
         await base.ReloadDataAsync();
 
+        var todo1 = await Task.Run(() => LoadDataBookmarked(1));
+        var todo2 = await Task.Run(() => LoadDataBookmarked(2));
+        var artists = await Task.Run(LoadDataByArtist);
+        var albums = await Task.Run(LoadDataByAlbum);
+
         MusicTodo1.Clear();
-        MusicTodo1.AddRange(LoadDataBookmarked(1));
+        MusicTodo1.AddRange(todo1);
         GridCountMusicTodo1 = MusicTodo1.Count;
 
         MusicTodo2.Clear();
-        MusicTodo2.AddRange(LoadDataBookmarked(2));
+        MusicTodo2.AddRange(todo2);
         GridCountMusicTodo2 = MusicTodo2.Count;
 
         GridItemsArtists.Clear();
-        GridItemsArtists.AddRange(LoadDataByArtist());
+        GridItemsArtists.AddRange(artists);
 
         GridItemsAlbums.Clear();
-        GridItemsAlbums.AddRange(LoadDataByAlbum());
+        GridItemsAlbums.AddRange(albums);
     }
 
     protected override async Task LoadGridTabData(string? tabHeader)
@@ -126,21 +131,21 @@ public partial class MusicViewModel(IDatasource datasource, IExternal<Music> ext
         {
             case "Todo 1":
                 LoadItemsAndEvents(out _, out _);
-                MusicTodo1.AddRange(LoadDataBookmarked(1));
+                MusicTodo1.AddRange(await Task.Run(() => LoadDataBookmarked(1)));
                 GridCountMusicTodo1 = MusicTodo1.Count;
                 return;
             case "Todo 2":
                 LoadItemsAndEvents(out _, out _);
-                MusicTodo2.AddRange(LoadDataBookmarked(2));
+                MusicTodo2.AddRange(await Task.Run(() => LoadDataBookmarked(2)));
                 GridCountMusicTodo2 = MusicTodo2.Count;
                 return;
             case "Artists":
                 LoadItemsAndEvents(out _, out _);
-                GridItemsArtists.AddRange(LoadDataByArtist());
+                GridItemsArtists.AddRange(await Task.Run(LoadDataByArtist));
                 return;
             case "Albums":
                 LoadItemsAndEvents(out _, out _);
-                GridItemsAlbums.AddRange(LoadDataByAlbum());
+                GridItemsAlbums.AddRange(await Task.Run(LoadDataByAlbum));
                 return;
             default:
                 await base.LoadGridTabData(tabHeader);

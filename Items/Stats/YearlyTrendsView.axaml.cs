@@ -14,9 +14,12 @@ public partial class YearlyTrendsView : UserControl
         InitializeComponent();
     }
 
-    private void ChartOnDataPointerDown(IChartView chart, IEnumerable<ChartPoint> points)
+    private async void ChartOnDataPointerDown(IChartView chart, IEnumerable<ChartPoint> points)
     {
         var category = points.FirstOrDefault()?.Context?.Series?.Name;
-        (DataContext as YearlyTrendsViewModel)?.ToggleChartUnits(category);
+        if (DataContext is YearlyTrendsViewModel viewModel)
+        {
+            await viewModel.ToggleChartUnitsAsync(category);
+        }
     }
 }

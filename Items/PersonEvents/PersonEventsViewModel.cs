@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Window = Avalonia.Controls.Window;
 using Avalonia.Media.Imaging;
@@ -19,6 +20,7 @@ public partial class PersonEventsViewModel : ViewModelBase, IImagePickerViewMode
     private PersonEventGridItem _selectedGridItem = null!;
     private Bitmap? _itemImage;
     private string _comment = string.Empty;
+    private int _loadVersion;
 
     public ObservableCollection<PersonEventGridItem> Events { get; set; } = [];
 
@@ -143,9 +145,16 @@ public partial class PersonEventsViewModel : ViewModelBase, IImagePickerViewMode
         return peopleEventGridList;
     }
 
-    internal void LoadData(int id)
+    internal async Task LoadDataAsync(int id)
     {
+        var loadVersion = Interlocked.Increment(ref _loadVersion);
+        var events = await Task.Run(() => LoadEvents(id));
+        if (loadVersion != _loadVersion)
+        {
+            return;
+        }
+
         Events.Clear();
-        Events.AddRange(LoadEvents(id));
+        Events.AddRange(events);
     }
 }

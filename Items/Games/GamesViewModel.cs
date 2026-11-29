@@ -165,33 +165,35 @@ public partial class GamesViewModel(IDatasource datasource, IExternal<Game> exte
         };
     }
 
-    private async Task<List<DeveloperGridItem>> LoadDataByDeveloper()
+    private Task<List<DeveloperGridItem>> LoadDataByDeveloper()
     {
-        var resultGrid = new List<DeveloperGridItem>();
-
-        LoadItemsAndEvents(out List<Game> itemList, out List<Event> eventList);
-
-        var gamesByDeveloper = itemList
-            .SelectMany(game => GetDevelopers(game).Select(developer => (Developer: developer, Game: game)))
-            .GroupBy(o => o.Developer);
-
-        foreach (var developerGames in gamesByDeveloper)
+        return Task.Run(() =>
         {
-            var gamesList = developerGames.Select(o => o.Game).ToList();
-            var minutesDeveloper = 0;
+            var resultGrid = new List<DeveloperGridItem>();
 
-            foreach (var game in gamesList)
+            LoadItemsAndEvents(out List<Game> itemList, out List<Event> eventList);
+
+            var gamesByDeveloper = itemList
+                .SelectMany(game => GetDevelopers(game).Select(developer => (Developer: developer, Game: game)))
+                .GroupBy(o => o.Developer);
+
+            foreach (var developerGames in gamesByDeveloper)
             {
-                var minutesGame = eventList.Where(o => o.ItemID == game.ID).Sum(o => o.Amount);
-                minutesDeveloper += minutesGame;
+                var gamesList = developerGames.Select(o => o.Game).ToList();
+                var minutesDeveloper = 0;
+
+                foreach (var game in gamesList)
+                {
+                    var minutesGame = eventList.Where(o => o.ItemID == game.ID).Sum(o => o.Amount);
+                    minutesDeveloper += minutesGame;
+                }
+
+                var gridItem = new DeveloperGridItem(1, developerGames.Key, minutesDeveloper, gamesList.Count);
+                resultGrid.Add(gridItem);
             }
 
-            var gridItem = new DeveloperGridItem(1, developerGames.Key, minutesDeveloper, gamesList.Count);
-            resultGrid.Add(gridItem);
-        }
-
-        resultGrid = resultGrid.OrderByDescending(o => o.Minutes).ToList();
-        return resultGrid;
+            return resultGrid.OrderByDescending(o => o.Minutes).ToList();
+        });
     }
 
     private static IEnumerable<string> GetDevelopers(Game game)

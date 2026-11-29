@@ -75,21 +75,23 @@ public partial class TVShowsViewModel(IDatasource datasource, IExternal<TVShow> 
         return tabHeader == "Shows" ? TVShowList.Count : base.GetLoadedGridCount(tabHeader);
     }
 
-    private async Task<List<TVShowsGridItem>> LoadDataByDirector()
+    private Task<List<TVShowsGridItem>> LoadDataByDirector()
     {
-        var resultGrid = new List<TVShowsGridItem>();
-
-        LoadItemsAndEvents(out List<TVShow> itemList, out List<Event> eventList);
-
-        foreach (var tvShow in itemList)
+        return Task.Run(() =>
         {
-            var events = eventList.Where(o => o.ItemID == tvShow.ID);
-            var minutesPerTVShow = events.Sum(o => o.Amount);
-            var gridItem = new TVShowsGridItem(1, tvShow.Title, events.Count(), minutesPerTVShow);
-            resultGrid.Add(gridItem);
-        }
+            var resultGrid = new List<TVShowsGridItem>();
 
-        resultGrid = resultGrid.OrderByDescending(o => o.Minutes).ToList();
-        return resultGrid;
+            LoadItemsAndEvents(out List<TVShow> itemList, out List<Event> eventList);
+
+            foreach (var tvShow in itemList)
+            {
+                var events = eventList.Where(o => o.ItemID == tvShow.ID);
+                var minutesPerTVShow = events.Sum(o => o.Amount);
+                var gridItem = new TVShowsGridItem(1, tvShow.Title, events.Count(), minutesPerTVShow);
+                resultGrid.Add(gridItem);
+            }
+
+            return resultGrid.OrderByDescending(o => o.Minutes).ToList();
+        });
     }
 }

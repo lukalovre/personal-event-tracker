@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading.Tasks;
+using DynamicData;
 using EventTracker.Models;
 using EventTracker.Models.Interfaces;
 using EventTracker.Repositories;
@@ -36,7 +38,10 @@ public class YearlyTrendsViewModel : ViewModelBase, ILoadOnSelection
     private readonly IDatasource _datasource;
     private readonly List<int> _years;
     private readonly HashSet<string> _showingActualValues = new(StringComparer.OrdinalIgnoreCase);
+    private readonly object _showingActualValuesLock = new();
     private bool _hasLoaded;
+    private int _reportRefreshVersion;
+    private int _chartRefreshVersion;
 
     public YearlyTrendsViewModel(IDatasource datasource)
     {
@@ -46,20 +51,35 @@ public class YearlyTrendsViewModel : ViewModelBase, ILoadOnSelection
         Settings.Saved += SettingsSaved;
     }
 
-    public void LoadOnSelection()
+    public async Task LoadOnSelectionAsync()
     {
         if (_hasLoaded)
         {
             return;
         }
 
+        var reports = await Task.Run(BuildReports);
+        Reports.Clear();
+        Reports.AddRange(reports);
         _hasLoaded = true;
-        RefreshReports();
     }
 
     public ObservableCollection<YearlyChartReport> Reports { get; }
 
-    public void RefreshReports()
+    public async Task RefreshReportsAsync()
+    {
+        var refreshVersion = ++_reportRefreshVersion;
+        var reports = await Task.Run(BuildReports);
+        if (refreshVersion != _reportRefreshVersion)
+        {
+            return;
+        }
+
+        Reports.Clear();
+        Reports.AddRange(reports);
+    }
+
+    private List<YearlyChartReport> BuildReports()
     {
         var categoryReports = new Dictionary<string, YearlyChartReport>(StringComparer.OrdinalIgnoreCase);
         var combinedHours = Enumerable.Repeat(0d, _years.Count).ToList();
@@ -85,36 +105,46 @@ public class YearlyTrendsViewModel : ViewModelBase, ILoadOnSelection
         AddReport<Zoo>(categoryReports, combinedHours);
         AddReport<Adventure>(categoryReports, combinedHours);
 
-        Reports.Clear();
-        Reports.Add(CreateReport("All Items", combinedHours, "All"));
+        var reports = new List<YearlyChartReport>
+        {
+            CreateReport("All Items", combinedHours, "All")
+        };
 
         foreach (var category in Settings.Instance.YearlyTrends.Categories.Where(category => category.IsVisible))
         {
             if (categoryReports.TryGetValue(category.Name, out var report))
             {
-                Reports.Add(report);
+                reports.Add(report);
             }
         }
+
+        return reports;
     }
 
-    private void SettingsSaved()
+    private async void SettingsSaved()
     {
         if (_hasLoaded)
         {
-            RefreshReports();
+            await RefreshReportsAsync();
         }
     }
 
-    public void ToggleChartUnits(string? category)
+    public async Task ToggleChartUnitsAsync(string? category)
     {
         if (string.IsNullOrWhiteSpace(category) || category == "All Items")
         {
             return;
         }
 
-        if (!_showingActualValues.Add(category))
+        var showActualValues = false;
+        lock (_showingActualValuesLock)
         {
-            _showingActualValues.Remove(category);
+            if (!_showingActualValues.Add(category))
+            {
+                _showingActualValues.Remove(category);
+            }
+
+            showActualValues = _showingActualValues.Contains(category);
         }
 
         var reportIndex = -1;
@@ -132,7 +162,19 @@ public class YearlyTrendsViewModel : ViewModelBase, ILoadOnSelection
             return;
         }
 
-        Reports[reportIndex] = CreateCategoryReport(category);
+        var refreshVersion = ++_chartRefreshVersion;
+        var report = await Task.Run(() => CreateCategoryReport(category, showActualValues));
+        if (refreshVersion == _chartRefreshVersion)
+        {
+            for (var index = 0; index < Reports.Count; index++)
+            {
+                if (string.Equals(Reports[index].Name, category, StringComparison.OrdinalIgnoreCase))
+                {
+                    Reports[index] = report;
+                    break;
+                }
+            }
+        }
     }
 
     private void AddReport<T>(Dictionary<string, YearlyChartReport> categoryReports, List<double> combinedHours) where T : IItem
@@ -151,39 +193,51 @@ public class YearlyTrendsViewModel : ViewModelBase, ILoadOnSelection
         categoryReports[category] = CreateCategoryReport<T>(yearlyHours);
     }
 
-    private YearlyChartReport CreateCategoryReport(string category)
+    private YearlyChartReport CreateCategoryReport(string category, bool showActualValues)
     {
         return category switch
         {
-            "Boardgame" => CreateCategoryReport<Boardgame>(),
-            "Book" => CreateCategoryReport<Book>(),
-            "Clip" => CreateCategoryReport<Clip>(),
-            "Comic" => CreateCategoryReport<Comic>(),
-            "Concert" => CreateCategoryReport<Concert>(),
-            "DnD" => CreateCategoryReport<DnD>(),
-            "Game" => CreateCategoryReport<Game>(),
-            "Location" => CreateCategoryReport<Location>(),
-            "Magazine" => CreateCategoryReport<Magazine>(),
-            "Movie" => CreateCategoryReport<Movie>(),
-            "Music" => CreateCategoryReport<Music>(),
-            "Painting" => CreateCategoryReport<Painting>(),
-            "Pinball" => CreateCategoryReport<Pinball>(),
-            "Song" => CreateCategoryReport<Song>(),
-            "Standup" => CreateCategoryReport<Standup>(),
-            "Theatre" => CreateCategoryReport<Theatre>(),
-            "TVShow" => CreateCategoryReport<TVShow>(),
-            "Work" => CreateCategoryReport<Work>(),
-            "Zoo" => CreateCategoryReport<Zoo>(),
-            "Adventure" => CreateCategoryReport<Adventure>(),
+            "Boardgame" => CreateCategoryReport<Boardgame>(showActualValues),
+            "Book" => CreateCategoryReport<Book>(showActualValues),
+            "Clip" => CreateCategoryReport<Clip>(showActualValues),
+            "Comic" => CreateCategoryReport<Comic>(showActualValues),
+            "Concert" => CreateCategoryReport<Concert>(showActualValues),
+            "DnD" => CreateCategoryReport<DnD>(showActualValues),
+            "Game" => CreateCategoryReport<Game>(showActualValues),
+            "Location" => CreateCategoryReport<Location>(showActualValues),
+            "Magazine" => CreateCategoryReport<Magazine>(showActualValues),
+            "Movie" => CreateCategoryReport<Movie>(showActualValues),
+            "Music" => CreateCategoryReport<Music>(showActualValues),
+            "Painting" => CreateCategoryReport<Painting>(showActualValues),
+            "Pinball" => CreateCategoryReport<Pinball>(showActualValues),
+            "Song" => CreateCategoryReport<Song>(showActualValues),
+            "Standup" => CreateCategoryReport<Standup>(showActualValues),
+            "Theatre" => CreateCategoryReport<Theatre>(showActualValues),
+            "TVShow" => CreateCategoryReport<TVShow>(showActualValues),
+            "Work" => CreateCategoryReport<Work>(showActualValues),
+            "Zoo" => CreateCategoryReport<Zoo>(showActualValues),
+            "Adventure" => CreateCategoryReport<Adventure>(showActualValues),
             _ => throw new ArgumentOutOfRangeException(nameof(category), category, "Unknown yearly trends category.")
         };
     }
 
-    private YearlyChartReport CreateCategoryReport<T>(List<double>? yearlyHours = null) where T : IItem
+    private YearlyChartReport CreateCategoryReport<T>(bool showActualValues) where T : IItem
     {
         var category = Helpers.GetClassName<T>();
-        var showActualValues = _showingActualValues.Contains(category);
-        var values = showActualValues ? GetYearlyAmounts<T>() : yearlyHours ?? GetYearlyHours<T>();
+        var values = showActualValues ? GetYearlyAmounts<T>() : GetYearlyHours<T>();
+        var unit = showActualValues ? Settings.Instance.GetItemSettigns<T>().AmountVerb : "hours";
+        return CreateReport(category, values, category, unit);
+    }
+
+    private YearlyChartReport CreateCategoryReport<T>(List<double> yearlyHours) where T : IItem
+    {
+        var category = Helpers.GetClassName<T>();
+        bool showActualValues;
+        lock (_showingActualValuesLock)
+        {
+            showActualValues = _showingActualValues.Contains(category);
+        }
+        var values = showActualValues ? GetYearlyAmounts<T>() : yearlyHours;
         var unit = showActualValues ? Settings.Instance.GetItemSettigns<T>().AmountVerb : "hours";
         return CreateReport(category, values, category, unit);
     }

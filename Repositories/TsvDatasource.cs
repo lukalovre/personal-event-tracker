@@ -1,9 +1,13 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Reflection;
+using System.Runtime.ExceptionServices;
+using System.Threading.Tasks;
 using EventTracker.Models;
 using EventTracker.Models.Interfaces;
 using EventTracker.Repositories;
@@ -13,8 +17,11 @@ namespace Repositories;
 
 internal class TsvDatasource : IDatasource
 {
-    private readonly Dictionary<Type, object> _itemLists = [];
-    private readonly Dictionary<string, object> _eventLists = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<Type, object> _itemLists = new();
+    private readonly ConcurrentDictionary<string, object> _eventLists = new(StringComparer.Ordinal);
+    private readonly object _initializationLock = new();
+    private readonly object _cacheMutationLock = new();
+    private Task? _initializationTask;
 
     private readonly CsvReaderOptions _readerOptions = new()
     {
@@ -32,7 +39,97 @@ internal class TsvDatasource : IDatasource
         NewLine = Environment.NewLine
     };
 
+    public Task InitializeAsync(IProgress<MasterCacheLoadProgress> progress)
+    {
+        lock (_initializationLock)
+        {
+            return _initializationTask ??= Task.Run(() => LoadMasterCache(progress));
+        }
+    }
+
+    private void LoadMasterCache(IProgress<MasterCacheLoadProgress> progress)
+    {
+        var itemTypes = typeof(TsvDatasource).Assembly.GetTypes()
+            .Where(type => !type.IsAbstract
+                && typeof(IItem).IsAssignableFrom(type)
+                && type.GetCustomAttribute<TableAttribute>() is not null)
+            .OrderBy(type => type.Name)
+            .ToList();
+        var totalFiles = itemTypes.Count * 2;
+        var filesLoaded = 0;
+        var itemsLoaded = 0;
+        var eventsLoaded = 0;
+
+        progress.Report(new MasterCacheLoadProgress(
+            $"Loading master cache (0/{totalFiles} files)",
+            filesLoaded,
+            totalFiles,
+            itemsLoaded,
+            eventsLoaded));
+
+        foreach (var itemType in itemTypes)
+        {
+            var result = LoadMasterCacheFor(itemType);
+            filesLoaded += 2;
+            itemsLoaded += result.ItemCount;
+            eventsLoaded += result.EventCount;
+
+            progress.Report(new MasterCacheLoadProgress(
+                $"Loaded {itemType.Name}: {result.ItemCount} items, {result.EventCount} events "
+                    + $"({filesLoaded}/{totalFiles} files; {itemsLoaded} items, {eventsLoaded} events total)",
+                filesLoaded,
+                totalFiles,
+                itemsLoaded,
+                eventsLoaded));
+        }
+    }
+
+    private (int ItemCount, int EventCount) LoadMasterCacheFor(Type itemType)
+    {
+        var loadMethod = typeof(TsvDatasource).GetMethod(
+            nameof(LoadMasterCacheFor),
+            BindingFlags.Instance | BindingFlags.NonPublic,
+            [ ]);
+
+        if (loadMethod is null)
+        {
+            throw new InvalidOperationException("The master cache loader could not be located.");
+        }
+
+        try
+        {
+            return ((int ItemCount, int EventCount))loadMethod
+                .MakeGenericMethod(itemType)
+                .Invoke(this, null)!;
+        }
+        catch (TargetInvocationException exception) when (exception.InnerException is not null)
+        {
+            ExceptionDispatchInfo.Capture(exception.InnerException).Throw();
+            throw;
+        }
+    }
+
+    private (int ItemCount, int EventCount) LoadMasterCacheFor<T>() where T : IItem
+    {
+        var items = LoadList<T>();
+        var type = Helpers.GetClassName<T>();
+        var events = LoadEventList(type);
+
+        _itemLists[typeof(T)] = new CachedList<T> { Items = items };
+        _eventLists[type] = new CachedList<Event> { Items = events };
+
+        return (items.Count, events.Count);
+    }
+
     public void Add<T>(T item, Event e) where T : IItem
+    {
+        lock (_cacheMutationLock)
+        {
+            AddCore(item, e);
+        }
+    }
+
+    private void AddCore<T>(T item, Event e) where T : IItem
     {
         var type = Helpers.GetClassName<T>();
         var items = GetList<T>(type);
@@ -48,13 +145,6 @@ internal class TsvDatasource : IDatasource
         var maxEventID = events.MaxBy(o => o.ID)?.ID ?? 0;
         e.ID = maxEventID + 1;
         e.ItemID = item.ID;
-
-        if (isNewItem)
-        {
-            InvalidateItems<T>();
-        }
-
-        InvalidateEvents<T>();
 
         if (isNewItem)
         {
@@ -92,6 +182,19 @@ internal class TsvDatasource : IDatasource
         {
             FileRepository.MoveTempImage<T>(item.ID);
         }
+
+        var itemCache = (CachedList<T>)_itemLists[typeof(T)];
+        var eventCache = (CachedList<Event>)_eventLists[type];
+        if (isNewItem)
+        {
+            itemCache.Items = [.. items, item];
+        }
+        eventCache.Items = [.. events, e];
+    }
+
+    public Task AddAsync<T>(T item, Event e) where T : IItem
+    {
+        return Task.Run(() => Add(item, e));
     }
 
     private static void EnsureTrailingNewline(string filePath)
@@ -141,18 +244,11 @@ internal class TsvDatasource : IDatasource
     {
         if (!_itemLists.TryGetValue(typeof(T), out var cached))
         {
-            cached = new CachedList<T>();
-            _itemLists[typeof(T)] = cached;
+            throw new InvalidOperationException(
+                $"The master cache for {typeof(T).Name} is not initialized. Await InitializeAsync before reading data.");
         }
 
-        var itemCache = (CachedList<T>)cached;
-        if (itemCache.NeedsUpdate)
-        {
-            itemCache.Items = LoadList<T>();
-            itemCache.NeedsUpdate = false;
-        }
-
-        return itemCache.Items;
+        return ((CachedList<T>)cached).Items;
     }
 
     private List<T> LoadList<T>() where T : IItem
@@ -164,8 +260,7 @@ internal class TsvDatasource : IDatasource
             return [];
         }
 
-        var text = File.ReadAllText(itemFilePath);
-        var reader = new StringReader(text);
+        using var reader = new StreamReader(itemFilePath);
         using var csv = CsvReader.Create(reader, _readerOptions);
         return csv.GetRecords<T>().ToList();
     }
@@ -179,18 +274,11 @@ internal class TsvDatasource : IDatasource
     {
         if (!_eventLists.TryGetValue(type, out var cached))
         {
-            cached = new CachedList<Event>();
-            _eventLists[type] = cached;
+            throw new InvalidOperationException(
+                $"The master cache for {type} events is not initialized. Await InitializeAsync before reading data.");
         }
 
-        var eventCache = (CachedList<Event>)cached;
-        if (eventCache.NeedsUpdate)
-        {
-            eventCache.Items = LoadEventList(type);
-            eventCache.NeedsUpdate = false;
-        }
-
-        return eventCache.Items;
+        return ((CachedList<Event>)cached).Items;
     }
 
     private List<Event> LoadEventList(string type)
@@ -202,8 +290,7 @@ internal class TsvDatasource : IDatasource
             return [];
         }
 
-        var text = File.ReadAllText(eventFilePath);
-        var reader = new StringReader(text);
+        using var reader = new StreamReader(eventFilePath);
         using var csv = CsvReader.Create(reader, _readerOptions);
 
         return csv.GetRecords<Event>().ToList();
@@ -216,40 +303,42 @@ internal class TsvDatasource : IDatasource
 
     public void Update<T>(T item) where T : IItem
     {
-        var items = GetList<T>(nameof(T));
+        lock (_cacheMutationLock)
+        {
+            UpdateCore(item);
+        }
+    }
 
-        var updateItem = items.First(o => o.ID == item.ID);
-        items[items.IndexOf(updateItem)] = item;
-        InvalidateItems<T>();
+    private void UpdateCore<T>(T item) where T : IItem
+    {
+        var items = GetList<T>(nameof(T));
+        var updatedItems = items.ToList();
+        var updateItem = updatedItems.First(o => o.ID == item.ID);
+        updatedItems[updatedItems.IndexOf(updateItem)] = item;
 
         var itemFilePath = GetFilePath<T>();
         using var writer = new StreamWriter(itemFilePath, false, System.Text.Encoding.UTF8);
         using var csvText = CsvWriter.Create(writer, _writerOptions);
-        csvText.WriteRecords(items);
+        csvText.WriteRecords(updatedItems);
         writer.Flush();
+
+        ((CachedList<T>)_itemLists[typeof(T)]).Items = updatedItems;
     }
 
-    private void InvalidateItems<T>() where T : IItem
+    public Task UpdateAsync<T>(T item) where T : IItem
     {
-        if (_itemLists.TryGetValue(typeof(T), out var itemCache))
-        {
-            ((CachedList<T>)itemCache).NeedsUpdate = true;
-        }
-    }
-
-    private void InvalidateEvents<T>() where T : IItem
-    {
-        var type = Helpers.GetClassName<T>();
-        if (_eventLists.TryGetValue(type, out var eventCache))
-        {
-            ((CachedList<Event>)eventCache).NeedsUpdate = true;
-        }
+        return Task.Run(() => Update(item));
     }
 
     private sealed class CachedList<TItem>
     {
-        public List<TItem> Items { get; set; } = [];
-        public bool NeedsUpdate { get; set; } = true;
+        private volatile List<TItem> _items = [];
+
+        public List<TItem> Items
+        {
+            get => _items;
+            set => _items = value;
+        }
     }
 
     public List<Event> GetEventListConvert<T>() where T : IItem

@@ -6,8 +6,8 @@
 		-->
 		<vm:MainWindowViewModel />
 	</Design.DataContext>
-	<DockPanel>
-		<TabControl Margin="5">
+	<Grid>
+		<TabControl Margin="5" IsEnabled="{Binding IsDataReady}">
 			<TabItem Header="Main">
 				<TabControl TabStripPlacement="Left" SelectionChanged="ItemTabControl_OnSelectionChanged">
 					<TabItem Header="Music">
@@ -109,5 +109,13 @@
 				</TabControl>
 			</TabItem>
 		</TabControl>
-	</DockPanel>
+		<Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="16" Width="420" Padding="10"
+				Background="#EE202020" BorderBrush="Gray" BorderThickness="1" CornerRadius="5"
+				IsVisible="{Binding IsLoading}" ZIndex="10">
+			<StackPanel Spacing="6">
+				<TextBlock Text="{Binding LoadingMessage}" Foreground="White" TextWrapping="Wrap" MaxHeight="48" />
+				<ProgressBar Minimum="0" Maximum="100" Value="{Binding LoadingProgress}" IsIndeterminate="{Binding IsLoadingIndeterminate}" Height="5" />
+			</StackPanel>
+		</Border>
+	</Grid>
 </Window>
