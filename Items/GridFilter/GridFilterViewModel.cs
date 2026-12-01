@@ -14,7 +14,6 @@ public class GridFilterViewModel : ViewModelBase
         Reload = ReactiveCommand.CreateFromTask(_dataGrid.ReloadDataAsync);
         Reload.Subscribe(count => GridCountItems = count);
         Reload.ThrownExceptions.Subscribe(exception => ReloadError = exception.Message);
-        Reload.IsExecuting.Subscribe(isExecuting => IsReloading = isExecuting);
     }
 
     private IDataGrid _dataGrid;
@@ -26,18 +25,11 @@ public class GridFilterViewModel : ViewModelBase
     public bool ShowYearFilter { get; set; } = true;
 
     private string _reloadError = string.Empty;
-    private bool _isReloading;
 
     public string ReloadError
     {
         get => _reloadError;
         private set => this.RaiseAndSetIfChanged(ref _reloadError, value);
-    }
-
-    public bool IsReloading
-    {
-        get => _isReloading;
-        private set => this.RaiseAndSetIfChanged(ref _isReloading, value);
     }
 
     public int GridCountItems

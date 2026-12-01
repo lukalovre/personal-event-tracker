@@ -7,7 +7,6 @@
 			<NumericUpDown Value="{Binding YearFilter}" Increment="1" Margin="1" IsVisible="{Binding ShowYearFilter}" IsEnabled="{Binding IsYearFilterEnabled}" />
 			<CheckBox IsChecked="{Binding IsYearFilterEnabled}" IsVisible="{Binding ShowYearFilter}" VerticalAlignment="Center"></CheckBox>
 			<Button Command="{Binding Reload}" HotKey="Enter" Margin="1">↺</Button>
-			<ProgressBar IsIndeterminate="True" IsVisible="{Binding IsReloading}" Width="45" Height="5" VerticalAlignment="Center" />
 			<TextBlock Text="{Binding ReloadError}" Foreground="Red" VerticalAlignment="Center" />
 		</StackPanel>
 	</Border>
