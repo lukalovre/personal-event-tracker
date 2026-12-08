@@ -28,7 +28,7 @@
 				</DockPanel>
 			</TabItem>
 		</TabControl>
-		<TabControl Margin="5" SelectedIndex="{Binding SelectedRightTabIndex}">
+		<TabControl Margin="5" Width="500" SelectedIndex="{Binding SelectedRightTabIndex}">
 			<TabItem Header="Info">
 				<ScrollViewer>
 					<StackPanel>
@@ -48,7 +48,7 @@
 				</ScrollViewer>
 			</TabItem>
 			<TabItem Header="New">
-				<Viewbox Classes="compact-new" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" VerticalAlignment="Top">
+				<StackPanel Classes="compact-new" HorizontalAlignment="Left" VerticalAlignment="Top">
 					<StackPanel Spacing="12">
 						<StackPanel>
 							<StackPanel Orientation="Horizontal">
@@ -63,7 +63,7 @@
 							<view:NewEventFieldsView />
 						</StackPanel>
 					</StackPanel>
-				</Viewbox>
+				</StackPanel>
 			</TabItem>
 			<TabItem Header="Edit">
 				<view:ItemEditView />

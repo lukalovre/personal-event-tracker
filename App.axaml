@@ -8,6 +8,7 @@
 		<StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml" />
 		<Style Selector=".compact-new TextBox">
 			<Setter Property="MinHeight" Value="28" />
+			<Setter Property="Height" Value="32" />
 			<Setter Property="Padding" Value="7,4" />
 		</Style>
 		<Style Selector=".compact-new ComboBox">

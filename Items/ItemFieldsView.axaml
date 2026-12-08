@@ -3,7 +3,7 @@
         <DataTemplate DataType="vm:ItemEditTextField">
             <Grid ColumnDefinitions="150,*" Margin="0,2">
                 <TextBlock Grid.Column="0" Text="{Binding Label}" VerticalAlignment="Center" />
-                <TextBox Grid.Column="1" Text="{Binding Value, Mode=TwoWay}" />
+                <TextBox Grid.Column="1" Text="{Binding Value, Mode=TwoWay}" Height="32" VerticalAlignment="Top" />
             </Grid>
         </DataTemplate>
         <DataTemplate DataType="vm:ItemEditNumberField">
