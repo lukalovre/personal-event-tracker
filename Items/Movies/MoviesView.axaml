@@ -67,7 +67,7 @@
 							</StackPanel>
 							<view:ItemFieldsView DataContext="{Binding NewItemFields}" />
 							<Button Command="{Binding OpenImage}" Margin="5">
-								<Image Source="{Binding NewImage}" Width="240" Height="220" />
+								<Image Source="{Binding NewImage}" Width="185" Height="169" />
 							</Button>
 						</StackPanel>
 						<StackPanel>
