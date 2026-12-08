@@ -19,5 +19,4 @@ public partial record Movie : IItem, IRuntime
     public string ExternalID { get; set; } = string.Empty;
     public string Actors { get; set; } = string.Empty;
     public string Country { get; set; } = string.Empty;
-    public string Language { get; set; } = string.Empty;
 }

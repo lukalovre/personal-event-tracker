@@ -25,7 +25,6 @@ public class MovieExternal : IExternal<Movie>
                 Actors = item.Actors,
                 Country = item.Country,
                 Director = item.Director,
-                Language = item.Language,
                 Writer = item.Writer
             };
         }
