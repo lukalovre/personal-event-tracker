@@ -21,5 +21,4 @@ public partial record Movie : IItem, IRuntime
     public string Country { get; set; } = string.Empty;
     public string Ganre { get; set; } = string.Empty;
     public string Language { get; set; } = string.Empty;
-    public string Type { get; set; } = string.Empty;
 }

@@ -27,7 +27,6 @@ public class MovieExternal : IExternal<Movie>
                 Director = item.Director,
                 Ganre = item.Genre,
                 Language = item.Language,
-                Type = item.Type,
                 Writer = item.Writer
             };
         }
