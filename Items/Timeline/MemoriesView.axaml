@@ -1,0 +1,39 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:EventTracker.ViewModels" xmlns:view="using:EventTracker.Views" x:Class="EventTracker.Views.MemoriesView" x:DataType="vm:MemoriesViewModel">
+    <Grid ColumnDefinitions="2*,*" Margin="10">
+        <Grid Grid.Column="0" ColumnDefinitions="*,*" Margin="4">
+            <Grid Grid.Column="0" RowDefinitions="Auto,*" Margin="4">
+                <TextBlock Text="{Binding OneYearAgoLabel}" FontWeight="Bold" FontSize="18" Margin="0,0,0,8" />
+                <DataGrid Grid.Row="1" ItemsSource="{Binding OneYearAgoEvents}" SelectionChanged="OnGridSelectionChanged" IsReadOnly="True" GridLinesVisibility="All" BorderThickness="2" BorderBrush="Teal">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Binding="{Binding Type}" Header="Type" Width="80" />
+                        <DataGridTextColumn Binding="{Binding Title}" Header="Title" Width="*" />
+                        <DataGridTextColumn Binding="{Binding Event.DateEnd, Converter={StaticResource DaysAgoToStringConverter}}" Header="Date" Width="110" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Grid>
+            <Grid Grid.Column="1" RowDefinitions="Auto,*" Margin="4">
+                <TextBlock Text="{Binding TwoYearsAgoLabel}" FontWeight="Bold" FontSize="18" Margin="0,0,0,8" />
+                <DataGrid Grid.Row="1" ItemsSource="{Binding TwoYearsAgoEvents}" SelectionChanged="OnGridSelectionChanged" IsReadOnly="True" GridLinesVisibility="All" BorderThickness="2" BorderBrush="Teal">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Binding="{Binding Type}" Header="Type" Width="80" />
+                        <DataGridTextColumn Binding="{Binding Title}" Header="Title" Width="*" />
+                        <DataGridTextColumn Binding="{Binding Event.DateEnd, Converter={StaticResource DaysAgoToStringConverter}}" Header="Date" Width="110" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Grid>
+        </Grid>
+        <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*" Margin="12,4,4,4">
+            <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Button Content="←" Command="{Binding MoveNewerCommand}" IsEnabled="{Binding CanMoveYearsNewer}" ToolTip.Tip="Show newer years" />
+                <Button Content="→" Command="{Binding MoveOlderCommand}" IsEnabled="{Binding CanMoveYearsOlder}" ToolTip.Tip="Show older years" />
+                <CheckBox Content="Exclude Music" IsChecked="{Binding ExcludeMusic}" VerticalAlignment="Center" />
+            </StackPanel>
+            <Border Grid.Row="1" BorderBrush="Teal" BorderThickness="2" Padding="8" Margin="0,10,0,10" HorizontalAlignment="Center">
+                <Image Source="{Binding Image}" Width="300" Height="300" Stretch="Uniform" />
+            </Border>
+            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                <view:EventDetailsView DataContext="{Binding SelectedEventViewModel}" IsHitTestVisible="False" />
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</UserControl>

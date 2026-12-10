@@ -101,6 +101,9 @@
 					</TabItem>
 				</TabControl>
 			</TabItem>
+			<TabItem Header="Memories">
+				<v:MemoriesView DataContext="{Binding MemoriesViewModel}" />
+			</TabItem>
 			<TabItem Header="&#x2699;" ToolTip.Tip="Settings" AutomationProperties.Name="Settings">
 				<TabControl>
 					<TabItem Header="Item Categories">

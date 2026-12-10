@@ -47,6 +47,7 @@ public class MainWindowViewModel : ViewModelBase
     public CurrentWeekViewModel CurrentWeekViewModel { get; private set; } = null!;
     public CurrentMonthViewModel CurrentMonthViewModel { get; private set; } = null!;
     public CurrentYearViewModel CurrentYearViewModel { get; private set; } = null!;
+    public MemoriesViewModel MemoriesViewModel { get; private set; } = null!;
     public YearlyTrendsViewModel YearlyTrendsViewModel { get; private set; } = null!;
     public YearlyTrendsSettingsViewModel YearlyTrendsSettingsViewModel { get; private set; } = null!;
     public ItemCategoriesSettingsViewModel ItemCategoriesSettingsViewModel { get; private set; } = null!;
@@ -135,6 +136,7 @@ public class MainWindowViewModel : ViewModelBase
         CurrentWeekViewModel = new CurrentWeekViewModel(_datasource);
         CurrentMonthViewModel = new CurrentMonthViewModel(_datasource);
         CurrentYearViewModel = new CurrentYearViewModel(_datasource);
+        MemoriesViewModel = new MemoriesViewModel(_datasource);
         YearlyTrendsViewModel = new YearlyTrendsViewModel(_datasource);
         YearlyTrendsSettingsViewModel = new YearlyTrendsSettingsViewModel();
         ItemCategoriesSettingsViewModel = new ItemCategoriesSettingsViewModel();
@@ -165,6 +167,7 @@ public class MainWindowViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(CurrentWeekViewModel));
         this.RaisePropertyChanged(nameof(CurrentMonthViewModel));
         this.RaisePropertyChanged(nameof(CurrentYearViewModel));
+        this.RaisePropertyChanged(nameof(MemoriesViewModel));
         this.RaisePropertyChanged(nameof(YearlyTrendsViewModel));
         this.RaisePropertyChanged(nameof(YearlyTrendsSettingsViewModel));
         this.RaisePropertyChanged(nameof(ItemCategoriesSettingsViewModel));
