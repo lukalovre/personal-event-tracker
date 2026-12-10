@@ -87,10 +87,13 @@
 			</TabItem>
 			<TabItem Header="Stats">
 				<TabControl>
-					<TabItem Header="Current Month">
+					<TabItem Header="Week">
+						<v:CurrentWeekView DataContext="{Binding CurrentWeekViewModel}" />
+					</TabItem>
+					<TabItem Header="Month">
 						<v:CurrentMonthView DataContext="{Binding CurrentMonthViewModel}" />
 					</TabItem>
-					<TabItem Header="Current Year">
+					<TabItem Header="Year">
 						<v:CurrentYearView DataContext="{Binding CurrentYearViewModel}" />
 					</TabItem>
 					<TabItem Header="Yearly Trends">

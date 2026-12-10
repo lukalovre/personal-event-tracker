@@ -44,6 +44,7 @@ public class MainWindowViewModel : ViewModelBase
     public LocationsViewModel LocationsViewModel { get; private set; } = null!;
     public AdventuresViewModel AdventuresViewModel { get; private set; } = null!;
     public TimelineViewModel TimelineViewModel { get; private set; } = null!;
+    public CurrentWeekViewModel CurrentWeekViewModel { get; private set; } = null!;
     public CurrentMonthViewModel CurrentMonthViewModel { get; private set; } = null!;
     public CurrentYearViewModel CurrentYearViewModel { get; private set; } = null!;
     public YearlyTrendsViewModel YearlyTrendsViewModel { get; private set; } = null!;
@@ -131,6 +132,7 @@ public class MainWindowViewModel : ViewModelBase
         LocationsViewModel = new LocationsViewModel(_datasource);
         AdventuresViewModel = new AdventuresViewModel(_datasource);
         TimelineViewModel = new TimelineViewModel(_datasource);
+        CurrentWeekViewModel = new CurrentWeekViewModel(_datasource);
         CurrentMonthViewModel = new CurrentMonthViewModel(_datasource);
         CurrentYearViewModel = new CurrentYearViewModel(_datasource);
         YearlyTrendsViewModel = new YearlyTrendsViewModel(_datasource);
@@ -160,6 +162,7 @@ public class MainWindowViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(LocationsViewModel));
         this.RaisePropertyChanged(nameof(AdventuresViewModel));
         this.RaisePropertyChanged(nameof(TimelineViewModel));
+        this.RaisePropertyChanged(nameof(CurrentWeekViewModel));
         this.RaisePropertyChanged(nameof(CurrentMonthViewModel));
         this.RaisePropertyChanged(nameof(CurrentYearViewModel));
         this.RaisePropertyChanged(nameof(YearlyTrendsViewModel));
