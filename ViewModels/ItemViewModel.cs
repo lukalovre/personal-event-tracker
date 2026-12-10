@@ -395,7 +395,13 @@ where TGridItem : IGridItem
 
     private static Window GetMainWindow()
     {
-        return ((ClassicDesktopStyleApplicationLifetime)Application.Current!.ApplicationLifetime!).MainWindow!;
+        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime
+            { MainWindow: { } mainWindow })
+        {
+            return mainWindow;
+        }
+
+        throw new InvalidOperationException("The desktop application lifetime or main window is unavailable.");
     }
 
     protected virtual List<string> GetAlternativeOpenLinkSearchParams()
