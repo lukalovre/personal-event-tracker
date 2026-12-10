@@ -43,9 +43,9 @@ public partial class AdventuresViewModel(IDatasource datasource) : ItemViewModel
                 .ToHashSet();
 
             return (
-                allItems.Where(o => itemIDsWithPeople.Contains(o.ID) && !person1ItemIDs.Contains(o.ID)).ToList(),
-                allItems.Where(o => person1ItemIDs.Contains(o.ID)).ToList(),
-                allItems.Where(o => !itemIDsWithPeople.Contains(o.ID)).ToList());
+                SortByFirstEvent(allItems.Where(o => itemIDsWithPeople.Contains(o.ID) && !person1ItemIDs.Contains(o.ID))),
+                SortByFirstEvent(allItems.Where(o => person1ItemIDs.Contains(o.ID))),
+                SortByFirstEvent(allItems.Where(o => !itemIDsWithPeople.Contains(o.ID))));
         });
 
         GridItemsMe.Clear();
@@ -74,9 +74,9 @@ public partial class AdventuresViewModel(IDatasource datasource) : ItemViewModel
                     .ToHashSet();
 
                 return (
-                    allItems.Where(o => itemIDsWithPeople.Contains(o.ID) && !person1ItemIDs.Contains(o.ID)).ToList(),
-                    allItems.Where(o => person1ItemIDs.Contains(o.ID)).ToList(),
-                    allItems.Where(o => !itemIDsWithPeople.Contains(o.ID)).ToList());
+                    SortByFirstEvent(allItems.Where(o => itemIDsWithPeople.Contains(o.ID) && !person1ItemIDs.Contains(o.ID))),
+                    SortByFirstEvent(allItems.Where(o => person1ItemIDs.Contains(o.ID))),
+                    SortByFirstEvent(allItems.Where(o => !itemIDsWithPeople.Contains(o.ID))));
             });
 
             if (tabHeader == "Me")
@@ -136,5 +136,17 @@ public partial class AdventuresViewModel(IDatasource datasource) : ItemViewModel
         return e.People
             .Split(',', System.StringSplitOptions.RemoveEmptyEntries | System.StringSplitOptions.TrimEntries)
             .Any(personId => int.TryParse(personId, out var id) && id == 1);
+    }
+
+    private List<AdventureGridItem> SortByFirstEvent(IEnumerable<AdventureGridItem> items)
+    {
+        var firstEventDates = _eventList
+            .Where(e => e.DateEnd.HasValue)
+            .GroupBy(e => e.ItemID)
+            .ToDictionary(group => group.Key, group => group.Min(e => e.DateEnd!.Value));
+
+        return items
+            .OrderByDescending(item => firstEventDates.GetValueOrDefault(item.ID, System.DateTime.MinValue))
+            .ToList();
     }
 }
