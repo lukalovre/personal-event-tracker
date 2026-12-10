@@ -252,7 +252,8 @@ public partial class MainWindow : Window
             {
                 await gridViewModel.LoadDefaultGridOnSelectionAsync();
             }
-            else
+            else if (content is GridFilterView
+                || content.GetVisualDescendants().OfType<GridFilterView>().Any())
             {
                 await gridViewModel.LoadGridOnSelectionAsync(selectedTab.Header?.ToString());
             }
