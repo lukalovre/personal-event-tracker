@@ -280,24 +280,27 @@ public class CurrentMonthViewModel : ViewModelBase, ILoadOnSelection
         }
 
         var itemList = _datasource.GetList<T>(type);
+        var itemsById = itemList.ToDictionary(item => item.ID);
         var eventList = _datasource.GetEventList(type)
             .Where(item => IsInSelectedPeriod(item.DateEnd))
             .ToList();
 
         foreach (var eventItem in eventList)
         {
-            var item = itemList.First(item => item.ID == eventItem.ItemID);
             var minutes = (int)Math.Round(eventItem.Amount * Settings.Instance.GetItemSettigns<T>().AmountToMinutesModifier);
             totalMinutes += minutes;
         }
 
-        return eventList
-            .Select(eventItem =>
+        var result = new List<PersonEventGridItem>();
+        foreach (var eventItem in eventList)
+        {
+            if (itemsById.TryGetValue(eventItem.ItemID, out var item))
             {
-                var item = itemList.First(item => item.ID == eventItem.ItemID);
-                return new PersonEventGridItem(item.ID, type, item.Title, eventItem.DateEnd, eventItem.Comment);
-            })
-            .ToList();
+                result.Add(new PersonEventGridItem(item.ID, type, item.Title, eventItem.DateEnd, eventItem.Comment));
+            }
+        }
+
+        return result;
     }
 
     private List<ISeries> BuildPieSeries()

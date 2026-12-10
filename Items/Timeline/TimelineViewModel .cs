@@ -112,10 +112,15 @@ public partial class TimelineViewModel : ViewModelBase, ILoadOnSelection
         var type = Helpers.GetClassName<T>();
         var eventList = _datasource.GetEventList(type);
         var itemList = _datasource.GetList<T>(type);
+        var itemsById = itemList.ToDictionary(item => item.ID);
 
         foreach (var e in eventList)
         {
-            var item = itemList.First(o => o.ID == e.ItemID);
+            if (!itemsById.TryGetValue(e.ItemID, out var item))
+            {
+                continue;
+            }
+
             var gridItem = new PersonEventGridItem(item.ID, type, item.Title, e.DateEnd, e.Comment);
             peopleEventGridList.Add(gridItem);
         }
