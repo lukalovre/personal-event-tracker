@@ -93,7 +93,9 @@ public class CurrentYearViewModel : ViewModelBase, ILoadOnSelection
             }
 
             this.RaiseAndSetIfChanged(ref _excludeMusic, value);
-            if (value && string.Equals(_selectedCategory, Helpers.GetClassName<Music>(), StringComparison.OrdinalIgnoreCase))
+            if (value
+                && (string.Equals(_selectedCategory, Helpers.GetClassName<Music>(), StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(_selectedCategory, Helpers.GetClassName<Song>(), StringComparison.OrdinalIgnoreCase)))
             {
                 _selectedCategory = null;
             }
@@ -226,7 +228,7 @@ public class CurrentYearViewModel : ViewModelBase, ILoadOnSelection
     private List<PersonEventGridItem> GetEvents<T>(ref int totalMinutes) where T : IItem
     {
         var type = Helpers.GetClassName<T>();
-        if (ExcludeMusic && type == Helpers.GetClassName<Music>())
+        if (ExcludeMusic && (type == Helpers.GetClassName<Music>() || type == Helpers.GetClassName<Song>()))
         {
             return [];
         }
@@ -299,7 +301,7 @@ public class CurrentYearViewModel : ViewModelBase, ILoadOnSelection
     private void AddMinutes<T>(Dictionary<string, int> groupedMinutes) where T : IItem
     {
         var type = Helpers.GetClassName<T>();
-        if (ExcludeMusic && type == Helpers.GetClassName<Music>())
+        if (ExcludeMusic && (type == Helpers.GetClassName<Music>() || type == Helpers.GetClassName<Song>()))
         {
             return;
         }
