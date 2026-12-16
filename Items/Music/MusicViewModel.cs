@@ -179,11 +179,13 @@ public partial class MusicViewModel(IDatasource datasource, IExternal<Music> ext
 
         LoadItemsAndEvents(out List<Music> itemList, out List<Event> eventList);
 
-        var artistList = itemList.DistinctBy(o => o.Artist).Select(o => o.Artist);
+        var artistList = itemList
+            .SelectMany(item => GetArtistNames(item.Artist))
+            .Distinct(StringComparer.Ordinal);
 
         foreach (var artist in artistList)
         {
-            var albumsList = itemList.Where(o => o.Artist == artist);
+            var albumsList = itemList.Where(item => GetArtistNames(item.Artist).Contains(artist, StringComparer.Ordinal));
             var minutesArtist = 0;
 
             foreach (var album in albumsList)
@@ -198,6 +200,11 @@ public partial class MusicViewModel(IDatasource datasource, IExternal<Music> ext
 
         resultGrid = resultGrid.OrderByDescending(o => o.Minutes).ToList();
         return resultGrid;
+    }
+
+    private static IEnumerable<string> GetArtistNames(string artist)
+    {
+        return artist.Split('&', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
     }
 
     private List<AlbumGridItem> LoadDataByAlbum()

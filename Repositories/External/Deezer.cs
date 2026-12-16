@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -29,7 +30,17 @@ public static class Deezer
             throw new InvalidOperationException($"Deezer API error: {album.Error.Message}");
         }
 
-        if (string.IsNullOrWhiteSpace(album.Title) || string.IsNullOrWhiteSpace(album.Artist?.Name))
+        var artistNames = album.Contributors?
+            .Where(contributor => string.Equals(contributor.Role, "Main", StringComparison.OrdinalIgnoreCase))
+            .Select(contributor => contributor.Name?.Trim())
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        var artist = artistNames is { Length: > 0 }
+            ? string.Join(" & ", artistNames)
+            : album.Artist?.Name;
+
+        if (string.IsNullOrWhiteSpace(album.Title) || string.IsNullOrWhiteSpace(artist))
         {
             throw new InvalidOperationException("Deezer returned album data without a title or artist.");
         }
@@ -49,7 +60,7 @@ public static class Deezer
 
         return new DeezerItem(
             album.Title,
-            album.Artist.Name,
+            artist,
             year,
             runtime,
             string.IsNullOrWhiteSpace(album.Link) ? url : album.Link);
@@ -104,6 +115,9 @@ public static class Deezer
         [JsonPropertyName("artist")]
         public DeezerArtist? Artist { get; init; }
 
+        [JsonPropertyName("contributors")]
+        public DeezerContributor[]? Contributors { get; init; }
+
         [JsonPropertyName("error")]
         public DeezerApiError? Error { get; init; }
     }
@@ -112,6 +126,15 @@ public static class Deezer
     {
         [JsonPropertyName("name")]
         public string? Name { get; init; }
+    }
+
+    private sealed class DeezerContributor
+    {
+        [JsonPropertyName("name")]
+        public string? Name { get; init; }
+
+        [JsonPropertyName("role")]
+        public string? Role { get; init; }
     }
 
     private sealed class DeezerApiError
