@@ -22,6 +22,7 @@ public partial class MusicViewModel(IDatasource datasource, IExternal<Music> ext
     public bool IsOpenLinkSpotify => GetOpenLinkProvider() == "Spotify";
     public bool IsOpenLinkSoundCloud => GetOpenLinkProvider() == "SoundCloud";
     public bool IsOpenLinkBandcamp => GetOpenLinkProvider() == "Bandcamp";
+    public bool IsOpenLinkDeezer => GetOpenLinkProvider() == "Deezer";
 
     protected override void OnSelectedItemChanged()
     {
@@ -30,6 +31,7 @@ public partial class MusicViewModel(IDatasource datasource, IExternal<Music> ext
         this.RaisePropertyChanged(nameof(IsOpenLinkSpotify));
         this.RaisePropertyChanged(nameof(IsOpenLinkSoundCloud));
         this.RaisePropertyChanged(nameof(IsOpenLinkBandcamp));
+        this.RaisePropertyChanged(nameof(IsOpenLinkDeezer));
     }
 
     private string GetOpenLinkProvider()
@@ -60,6 +62,12 @@ public partial class MusicViewModel(IDatasource datasource, IExternal<Music> ext
         if (host.EndsWith("bandcamp.com", StringComparison.OrdinalIgnoreCase))
         {
             return "Bandcamp";
+        }
+
+        if (host.Equals("deezer.com", StringComparison.OrdinalIgnoreCase)
+            || host.EndsWith(".deezer.com", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Deezer";
         }
 
         return string.Empty;

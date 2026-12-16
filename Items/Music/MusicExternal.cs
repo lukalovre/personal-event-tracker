@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 using EventTracker.Models;
 using EventTracker.Repositories.External;
@@ -50,6 +51,20 @@ public class MusicExternal : IExternal<Music>
                 Year = item.Year,
                 Runtime = item.Runtime,
                 ExternalID = item.ExternalID
+            };
+        }
+
+        if (url.Contains(Deezer.UrlIdentifier, StringComparison.OrdinalIgnoreCase))
+        {
+            var item = await Deezer.GetDeezerAlbum<Music>(url);
+
+            return new Music
+            {
+                Title = item.Title,
+                Artist = item.Artist,
+                Year = item.Year,
+                Runtime = item.Runtime,
+                ExternalID = item.Link
             };
         }
 

@@ -107,6 +107,7 @@
                                     <Image Source="avares://EventTracker/Assets/MusicPlatforms/spotify.png" IsVisible="{Binding IsOpenLinkSpotify}" Width="22" Height="22" ToolTip.Tip="{Binding OpenLinkProviderName}" />
                                     <Image Source="avares://EventTracker/Assets/MusicPlatforms/soundcloud.png" IsVisible="{Binding IsOpenLinkSoundCloud}" Width="22" Height="22" ToolTip.Tip="{Binding OpenLinkProviderName}" />
                                     <Image Source="avares://EventTracker/Assets/MusicPlatforms/bandcamp.png" IsVisible="{Binding IsOpenLinkBandcamp}" Width="22" Height="22" ToolTip.Tip="{Binding OpenLinkProviderName}" />
+                                    <Image Source="avares://EventTracker/Assets/MusicPlatforms/deezer.png" IsVisible="{Binding IsOpenLinkDeezer}" Width="22" Height="22" ToolTip.Tip="{Binding OpenLinkProviderName}" />
                                     <TextBlock Text="Open ↗" />
                                 </StackPanel>
                             </Button>
