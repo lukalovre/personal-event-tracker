@@ -24,6 +24,19 @@ public class BookExtetrnal : IExternal<Book>
             };
         }
 
+        if (url.Contains(OpenLibrary.UrlIdentifier, System.StringComparison.OrdinalIgnoreCase))
+        {
+            var item = await OpenLibrary.GetOpenLibraryItem<Book>(url);
+
+            return new Book
+            {
+                Title = item.Title,
+                Author = item.Author,
+                Year = item.Year,
+                ExternalID = item.Link
+            };
+        }
+
         return new Book();
     }
 }
