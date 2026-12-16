@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Json;
@@ -12,20 +13,30 @@ namespace EventTracker.Repositories.External;
 
 public static class OpenLibrary
 {
+    private const string EmailFileName = "openlibrary_email.txt";
+
     public static string UrlIdentifier => "openlibrary.org";
 
     private static readonly HttpClient HttpClient = new();
 
-    static OpenLibrary()
+    internal static string GetContactEmail()
     {
-        HttpClient.DefaultRequestHeaders.UserAgent.ParseAdd("PersonalEventTracker/1.0");
+        var path = GetEmailFilePath();
+        return File.Exists(path) ? File.ReadAllText(path).Trim() : string.Empty;
+    }
+
+    internal static async Task SaveContactEmailAsync(string email)
+    {
+        Directory.CreateDirectory(Paths.APIKeys);
+        await File.WriteAllTextAsync(GetEmailFilePath(), email.Trim());
     }
 
     internal static async Task<OpenLibraryItem> GetOpenLibraryItem<T>(string url)
     {
         var (entryType, identifier) = GetEntryIdentifier(url);
+        var userAgent = GetUserAgent();
         var entryUrl = $"https://openlibrary.org/{entryType}/{identifier}.json";
-        var entry = await HttpClient.GetFromJsonAsync<OpenLibraryEntry>(entryUrl)
+        var entry = await GetFromOpenLibraryAsync<OpenLibraryEntry>(entryUrl, userAgent)
             ?? throw new JsonException("Open Library returned an empty book response.");
 
         if (string.IsNullOrWhiteSpace(entry.Title))
@@ -39,7 +50,7 @@ public static class OpenLibrary
             .Select(identifier => identifier!)
             .Distinct(StringComparer.Ordinal)
             .ToArray() ?? [];
-        var authors = await Task.WhenAll(authorKeys.Select(GetAuthorName));
+        var authors = await Task.WhenAll(authorKeys.Select(key => GetAuthorName(key, userAgent)));
         var author = string.Join(", ", authors.Where(name => !string.IsNullOrWhiteSpace(name)));
         var year = GetYear(entry.PublishDate ?? entry.FirstPublishDate);
 
@@ -55,13 +66,37 @@ public static class OpenLibrary
             $"https://openlibrary.org/{entryType}/{identifier}");
     }
 
-    private static async Task<string> GetAuthorName(string authorKey)
+    private static async Task<T> GetFromOpenLibraryAsync<T>(string url, string userAgent)
     {
-        var author = await HttpClient.GetFromJsonAsync<OpenLibraryAuthor>(
-            $"https://openlibrary.org/authors/{authorKey}.json")
-            ?? throw new JsonException("Open Library returned an empty author response.");
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.UserAgent.ParseAdd(userAgent);
+        using var response = await HttpClient.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+
+        return await response.Content.ReadFromJsonAsync<T>()
+            ?? throw new JsonException("Open Library returned an empty API response.");
+    }
+
+    private static async Task<string> GetAuthorName(string authorKey, string userAgent)
+    {
+        var author = await GetFromOpenLibraryAsync<OpenLibraryAuthor>(
+            $"https://openlibrary.org/authors/{authorKey}.json",
+            userAgent);
 
         return author.Name?.Trim() ?? string.Empty;
+    }
+
+    private static string GetUserAgent()
+    {
+        var email = GetContactEmail();
+        return string.IsNullOrWhiteSpace(email)
+            ? "PersonalEventTracker/1.0"
+            : $"PersonalEventTracker/1.0 (mailto:{email})";
+    }
+
+    private static string GetEmailFilePath()
+    {
+        return Path.Combine(Paths.APIKeys, EmailFileName);
     }
 
     private static (string EntryType, string Identifier) GetEntryIdentifier(string url)

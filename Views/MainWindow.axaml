@@ -112,6 +112,9 @@
 					<TabItem Header="Yearly Trends">
 						<v:YearlyTrendsSettingsView DataContext="{Binding YearlyTrendsSettingsViewModel}" />
 					</TabItem>
+					<TabItem Header="API Integrations">
+						<v:ApiIntegrationsSettingsView DataContext="{Binding ApiIntegrationsSettingsViewModel}" />
+					</TabItem>
 				</TabControl>
 			</TabItem>
 		</TabControl>

@@ -1,0 +1,12 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:EventTracker.ViewModels" x:DataType="vm:ApiIntegrationsSettingsViewModel" x:Class="EventTracker.Views.ApiIntegrationsSettingsView">
+    <Border Padding="20" Margin="10" BorderBrush="Gray" BorderThickness="1">
+        <StackPanel Width="520" Spacing="8">
+            <TextBlock Text="API Integrations" FontSize="20" FontWeight="Bold" />
+            <TextBlock Text="Configure contact information used by external APIs." TextWrapping="Wrap" />
+            <TextBlock Text="OpenLibrary email" Margin="0,8,0,0" />
+            <TextBox Text="{Binding OpenLibraryEmail}" PlaceholderText="name@example.com" />
+            <TextBlock Text="Saved in the Events/.Keys folder and sent with OpenLibrary API requests." TextWrapping="Wrap" />
+            <Button Content="Save" Command="{Binding Save}" HorizontalAlignment="Left" Margin="0,8,0,0" />
+        </StackPanel>
+    </Border>
+</UserControl>

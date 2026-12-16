@@ -51,6 +51,7 @@ public class MainWindowViewModel : ViewModelBase
     public YearlyTrendsViewModel YearlyTrendsViewModel { get; private set; } = null!;
     public YearlyTrendsSettingsViewModel YearlyTrendsSettingsViewModel { get; private set; } = null!;
     public ItemCategoriesSettingsViewModel ItemCategoriesSettingsViewModel { get; private set; } = null!;
+    public ApiIntegrationsSettingsViewModel ApiIntegrationsSettingsViewModel { get; private set; } = null!;
 
     public bool IsLoading
     {
@@ -140,6 +141,7 @@ public class MainWindowViewModel : ViewModelBase
         YearlyTrendsViewModel = new YearlyTrendsViewModel(_datasource);
         YearlyTrendsSettingsViewModel = new YearlyTrendsSettingsViewModel();
         ItemCategoriesSettingsViewModel = new ItemCategoriesSettingsViewModel();
+        ApiIntegrationsSettingsViewModel = new ApiIntegrationsSettingsViewModel();
 
         this.RaisePropertyChanged(nameof(MoviesViewModel));
         this.RaisePropertyChanged(nameof(StandupViewModel));
@@ -171,6 +173,7 @@ public class MainWindowViewModel : ViewModelBase
         this.RaisePropertyChanged(nameof(YearlyTrendsViewModel));
         this.RaisePropertyChanged(nameof(YearlyTrendsSettingsViewModel));
         this.RaisePropertyChanged(nameof(ItemCategoriesSettingsViewModel));
+        this.RaisePropertyChanged(nameof(ApiIntegrationsSettingsViewModel));
     }
 
     public void BeginLoading(string message)
