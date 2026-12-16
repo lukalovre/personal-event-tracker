@@ -39,12 +39,28 @@ public static class OpenLibrary
         var entry = await GetFromOpenLibraryAsync<OpenLibraryEntry>(entryUrl, userAgent)
             ?? throw new JsonException("Open Library returned an empty book response.");
 
-        if (string.IsNullOrWhiteSpace(entry.Title))
+        var englishEdition = await GetEnglishEditionAsync(entryType, identifier, entry, userAgent);
+        var selectedEntry = englishEdition?.Entry ?? entry;
+        if (string.IsNullOrWhiteSpace(selectedEntry.Title))
         {
             throw new InvalidOperationException("Open Library returned book data without a title.");
         }
 
-        var authorKeys = entry.Authors?
+        var workIdentifier = entryType == "works" ? identifier : GetWorkIdentifier(entry);
+        var workEntry = entryType == "works" ? entry : null;
+        if (selectedEntry.Authors is not { Length: > 0 }
+            && entry.Authors is not { Length: > 0 }
+            && workEntry is null
+            && workIdentifier is not null)
+        {
+            workEntry = await GetFromOpenLibraryAsync<OpenLibraryEntry>(
+                $"https://openlibrary.org/works/{workIdentifier}.json",
+                userAgent);
+        }
+
+        var authorKeys = (selectedEntry.Authors ?? [])
+            .Concat(entry.Authors ?? [])
+            .Concat(workEntry?.Authors ?? [])
             .Select(author => GetAuthorIdentifier(author.Author?.Key ?? author.Key))
             .Where(identifier => identifier is not null)
             .Select(identifier => identifier!)
@@ -52,18 +68,100 @@ public static class OpenLibrary
             .ToArray() ?? [];
         var authors = await Task.WhenAll(authorKeys.Select(key => GetAuthorName(key, userAgent)));
         var author = string.Join(", ", authors.Where(name => !string.IsNullOrWhiteSpace(name)));
-        var year = GetYear(entry.PublishDate ?? entry.FirstPublishDate);
+        var year = await GetFirstPublicationYearAsync(workIdentifier, userAgent);
+        if (year == 0)
+        {
+            year = GetYear(workEntry?.FirstPublishDate);
+        }
 
-        var imageUrl = entry.Covers?.FirstOrDefault(coverId => coverId > 0) is int coverId
+        if (year == 0)
+        {
+            year = GetYear(selectedEntry.PublishDate ?? selectedEntry.FirstPublishDate);
+        }
+
+        if (year == 0)
+        {
+            year = GetYear(entry.PublishDate ?? entry.FirstPublishDate);
+        }
+
+        var pages = selectedEntry.NumberOfPages ?? entry.NumberOfPages ?? 0;
+        var imageUrl = (selectedEntry.Covers ?? entry.Covers)?.FirstOrDefault(coverId => coverId > 0) is int coverId
             ? $"https://covers.openlibrary.org/b/id/{coverId}-L.jpg"
             : string.Empty;
         await HtmlHelper.DownloadPNG<T>(imageUrl, Paths.GetTempPath<T>());
 
         return new OpenLibraryItem(
-            entry.Title.Trim(),
+            selectedEntry.Title.Trim(),
             author,
             year,
-            $"https://openlibrary.org/{entryType}/{identifier}");
+            pages,
+            englishEdition is null
+                ? $"https://openlibrary.org/{entryType}/{identifier}"
+                : $"https://openlibrary.org/books/{englishEdition.Identifier}");
+    }
+
+    private static async Task<EnglishEdition?> GetEnglishEditionAsync(
+        string entryType,
+        string identifier,
+        OpenLibraryEntry entry,
+        string userAgent)
+    {
+        if (entryType == "books" && HasEnglishLanguage(entry))
+        {
+            return null;
+        }
+
+        var workIdentifier = entryType == "works" ? identifier : GetWorkIdentifier(entry);
+        if (workIdentifier is null)
+        {
+            return null;
+        }
+
+        var editions = await GetFromOpenLibraryAsync<OpenLibraryEditions>(
+            $"https://openlibrary.org/works/{workIdentifier}/editions.json?limit=100",
+            userAgent);
+        var englishEdition = editions.Entries?
+            .FirstOrDefault(edition => HasEnglishLanguage(edition) && !string.IsNullOrWhiteSpace(edition.Title));
+        if (englishEdition is null)
+        {
+            return null;
+        }
+
+        var editionIdentifier = GetOpenLibraryIdentifier(englishEdition.Key, 'M');
+        return editionIdentifier is null
+            ? null
+            : new EnglishEdition(englishEdition, editionIdentifier);
+    }
+
+    private static bool HasEnglishLanguage(OpenLibraryEntry entry)
+    {
+        return entry.Languages?.Any(language =>
+            string.Equals(
+                language.Key?.Split('/', StringSplitOptions.RemoveEmptyEntries).LastOrDefault(),
+                "eng",
+                StringComparison.OrdinalIgnoreCase)) == true;
+    }
+
+    private static string? GetWorkIdentifier(OpenLibraryEntry entry)
+    {
+        return entry.Works?
+            .Select(work => GetOpenLibraryIdentifier(work.Key, 'W'))
+            .FirstOrDefault(identifier => identifier is not null);
+    }
+
+    private static async Task<int> GetFirstPublicationYearAsync(string? workIdentifier, string userAgent)
+    {
+        if (workIdentifier is null)
+        {
+            return 0;
+        }
+
+        var query = Uri.EscapeDataString($"key:/works/{workIdentifier}");
+        var searchResults = await GetFromOpenLibraryAsync<OpenLibrarySearchResults>(
+            $"https://openlibrary.org/search.json?q={query}&limit=1&fields=first_publish_year",
+            userAgent);
+
+        return searchResults.Docs?.FirstOrDefault()?.FirstPublishYear ?? 0;
     }
 
     private static async Task<T> GetFromOpenLibraryAsync<T>(string url, string userAgent)
@@ -83,7 +181,10 @@ public static class OpenLibrary
             $"https://openlibrary.org/authors/{authorKey}.json",
             userAgent);
 
-        return author.Name?.Trim() ?? string.Empty;
+        return new[] { author.Name, author.PersonalName }
+            .Concat(author.AlternateNames ?? [])
+            .FirstOrDefault(name => !string.IsNullOrWhiteSpace(name))
+            ?.Trim() ?? string.Empty;
     }
 
     private static string GetUserAgent()
@@ -150,13 +251,13 @@ public static class OpenLibrary
 
     private static string? GetAuthorIdentifier(string? key)
     {
-        if (key is null)
-        {
-            return null;
-        }
+        return GetOpenLibraryIdentifier(key, 'A');
+    }
 
-        var identifier = key.Split('/', StringSplitOptions.RemoveEmptyEntries).LastOrDefault();
-        return identifier is not null && IsOpenLibraryIdentifier(identifier, 'A')
+    private static string? GetOpenLibraryIdentifier(string? key, char suffix)
+    {
+        var identifier = key?.Split('/', StringSplitOptions.RemoveEmptyEntries).LastOrDefault();
+        return identifier is not null && IsOpenLibraryIdentifier(identifier, suffix)
             ? identifier
             : null;
     }
@@ -174,6 +275,9 @@ public static class OpenLibrary
 
     private sealed class OpenLibraryEntry
     {
+        [JsonPropertyName("key")]
+        public string? Key { get; init; }
+
         [JsonPropertyName("title")]
         public string? Title { get; init; }
 
@@ -183,11 +287,20 @@ public static class OpenLibrary
         [JsonPropertyName("first_publish_date")]
         public string? FirstPublishDate { get; init; }
 
+        [JsonPropertyName("number_of_pages")]
+        public int? NumberOfPages { get; init; }
+
         [JsonPropertyName("covers")]
         public int[]? Covers { get; init; }
 
         [JsonPropertyName("authors")]
         public OpenLibraryAuthorReference[]? Authors { get; init; }
+
+        [JsonPropertyName("languages")]
+        public OpenLibraryLanguageReference[]? Languages { get; init; }
+
+        [JsonPropertyName("works")]
+        public OpenLibraryWorkReference[]? Works { get; init; }
     }
 
     private sealed class OpenLibraryAuthorReference
@@ -209,7 +322,45 @@ public static class OpenLibrary
     {
         [JsonPropertyName("name")]
         public string? Name { get; init; }
+
+        [JsonPropertyName("personal_name")]
+        public string? PersonalName { get; init; }
+
+        [JsonPropertyName("alternate_names")]
+        public string[]? AlternateNames { get; init; }
     }
+
+    private sealed class OpenLibraryEditions
+    {
+        [JsonPropertyName("entries")]
+        public OpenLibraryEntry[]? Entries { get; init; }
+    }
+
+    private sealed class OpenLibrarySearchResults
+    {
+        [JsonPropertyName("docs")]
+        public OpenLibrarySearchResult[]? Docs { get; init; }
+    }
+
+    private sealed class OpenLibrarySearchResult
+    {
+        [JsonPropertyName("first_publish_year")]
+        public int? FirstPublishYear { get; init; }
+    }
+
+    private sealed class OpenLibraryLanguageReference
+    {
+        [JsonPropertyName("key")]
+        public string? Key { get; init; }
+    }
+
+    private sealed class OpenLibraryWorkReference
+    {
+        [JsonPropertyName("key")]
+        public string? Key { get; init; }
+    }
+
+    private sealed record EnglishEdition(OpenLibraryEntry Entry, string Identifier);
 }
 
-internal sealed record OpenLibraryItem(string Title, string Author, int Year, string Link);
+internal sealed record OpenLibraryItem(string Title, string Author, int Year, int Pages, string Link);
