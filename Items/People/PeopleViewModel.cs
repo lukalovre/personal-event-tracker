@@ -18,6 +18,7 @@ public partial class PeopleViewModel : ItemViewModel<Person, PersonGridItem>, ID
     protected override string DefaultGridTabHeader => "Birthdays";
 
     private PersonGridItem _selectedPersonGridItem = null!;
+    private Person? _selectedAddressPerson;
     private BirthdayGridItem? _selectedBirthdayGridItem;
     private string _selectedExistingTag = string.Empty;
     private List<PersonGridItem> _allPeopleGrid = [];
@@ -29,11 +30,25 @@ public partial class PeopleViewModel : ItemViewModel<Person, PersonGridItem>, ID
         AddTag = ReactiveCommand.Create<string, Unit>(AddTagAction);
     }
 
+    public Person? SelectedAddressPerson
+    {
+        get => _selectedAddressPerson;
+        set
+        {
+            this.RaiseAndSetIfChanged(ref _selectedAddressPerson, value);
+            if (value is not null)
+            {
+                SelectedPersonGridItem = Convert(null!, value, Array.Empty<Event>());
+            }
+        }
+    }
+
     public PersonEventsViewModel PersonEventsViewModel { get; }
     public ObservableCollection<PersonGridItem> PeopleGrid { get; set; } = [];
     public ObservableCollection<BirthdayGridItem> BirthdaysGrid { get; set; } = [];
     public ObservableCollection<PersonGridItem> MissingBirthdaysGrid { get; set; } = [];
     public ObservableCollection<PersonGridItem> ActivePeopleGrid { get; set; } = [];
+    public ObservableCollection<Person> AddressPeopleGrid { get; set; } = [];
     public ObservableCollection<string> ExistingTags { get; set; } = [];
     public ReactiveCommand<string, Unit> AddTag { get; }
 
@@ -77,6 +92,8 @@ public partial class PeopleViewModel : ItemViewModel<Person, PersonGridItem>, ID
         MissingBirthdaysGrid.AddRange(missingBirthdays);
         ActivePeopleGrid.Clear();
         ActivePeopleGrid.AddRange(activePeople);
+        AddressPeopleGrid.Clear();
+        AddressPeopleGrid.AddRange(await Task.Run(LoadPeopleWithAddresses));
     }
 
     protected override async Task LoadGridTabData(string? tabHeader)
@@ -121,6 +138,14 @@ public partial class PeopleViewModel : ItemViewModel<Person, PersonGridItem>, ID
                 }
 
                 return;
+            case "Address":
+                AddressPeopleGrid.AddRange(await Task.Run(LoadPeopleWithAddresses));
+                if (AddressPeopleGrid.Count > 0)
+                {
+                    SelectedAddressPerson = AddressPeopleGrid[0];
+                }
+
+                return;
             default:
                 await base.LoadGridTabData(tabHeader);
                 return;
@@ -135,6 +160,7 @@ public partial class PeopleViewModel : ItemViewModel<Person, PersonGridItem>, ID
             "All" => PeopleGrid.Count,
             "Missing BDay" => MissingBirthdaysGrid.Count,
             "Active" => ActivePeopleGrid.Count,
+            "Address" => AddressPeopleGrid.Count,
             _ => base.GetLoadedGridCount(tabHeader)
         };
     }
@@ -168,6 +194,12 @@ public partial class PeopleViewModel : ItemViewModel<Person, PersonGridItem>, ID
             .ToList();
         _hasLoadedPeopleGrid = true;
         return _allPeopleGrid;
+    }
+
+    private List<Person> LoadPeopleWithAddresses()
+    {
+        LoadItemsAndEvents(out List<Person> people, out _);
+        return people.Where(person => !string.IsNullOrWhiteSpace(person.Address)).ToList();
     }
 
     private List<string> LoadExistingTags()

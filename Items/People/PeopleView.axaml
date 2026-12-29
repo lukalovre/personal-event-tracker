@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:EventTracker.ViewModels" xmlns:d="http://schemas.microsoft.com/expression/blend/2008" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:uc="clr-namespace:EventTracker.Views;assembly=EventTracker" mc:Ignorable="d" x:DataType="vm:PeopleViewModel" x:Class="EventTracker.Views.PeopleView" xmlns:view="using:EventTracker.Views">
 	<DockPanel>
-		<TabControl>
+		<TabControl SelectionChanged="PeopleTabControl_OnSelectionChanged">
 			<TabItem Header="Birthdays">
 				<DataGrid Margin="1" Width="420" ItemsSource="{Binding BirthdaysGrid}" IsReadOnly="True" GridLinesVisibility="All" BorderThickness="2" BorderBrush="Teal" SelectedItem="{Binding SelectedBirthdayGridItem}">
 					<DataGrid.Columns>
@@ -38,6 +38,15 @@
 						<DataGridTextColumn Binding="{Binding FirstName}" Header="First name" Width="100" />
 						<DataGridTextColumn Binding="{Binding LastName}" Header="Last name" Width="100" />
 						<DataGridTextColumn Binding="{Binding Nickname}" Header="Nickname" Width="100" />
+					</DataGrid.Columns>
+				</DataGrid>
+			</TabItem>
+			<TabItem Header="Address">
+				<DataGrid Margin="1" Width="500" ItemsSource="{Binding AddressPeopleGrid}" IsReadOnly="True" GridLinesVisibility="All" BorderThickness="2" BorderBrush="Teal" SelectedItem="{Binding SelectedAddressPerson}">
+					<DataGrid.Columns>
+						<DataGridTextColumn Binding="{Binding FirstName}" Header="First name" Width="100" />
+						<DataGridTextColumn Binding="{Binding LastName}" Header="Last name" Width="100" />
+						<DataGridTextColumn Binding="{Binding Address}" Header="Address" Width="*" />
 					</DataGrid.Columns>
 				</DataGrid>
 			</TabItem>
