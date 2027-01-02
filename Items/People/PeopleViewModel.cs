@@ -230,12 +230,13 @@ public partial class PeopleViewModel : ItemViewModel<Person, PersonGridItem>, ID
             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .ToList();
 
-        if (tags.Any(tag => string.Equals(tag, SelectedExistingTag, StringComparison.OrdinalIgnoreCase)))
+        var tagToAdd = SelectedExistingTag.Trim();
+        if (tags.Any(tag => string.Equals(tag, tagToAdd, StringComparison.OrdinalIgnoreCase)))
         {
             return Unit.Default;
         }
 
-        var updatedPerson = selectedPerson with { Tags = string.Join(", ", tags.Append(SelectedExistingTag.Trim())) };
+        var updatedPerson = selectedPerson with { Tags = string.Join(", ", tags.Append(tagToAdd)) };
         if (target == "New")
         {
             NewItem = (Person)(object)updatedPerson;
@@ -258,10 +259,14 @@ public partial class PeopleViewModel : ItemViewModel<Person, PersonGridItem>, ID
                 Person = person,
                 Birthday = ParseBirthday(person.Birthday)
             })
-            .Where(item => item.Birthday.HasValue
-                && (item.Birthday.Value.Month > today.Month
-                    || item.Birthday.Value.Month == today.Month && item.Birthday.Value.Day >= today.Day))
-            .OrderBy(item => item.Birthday!.Value.Month)
+            .Where(item => item.Birthday.HasValue)
+            .Where(item =>
+            {
+                var monthOffset = (item.Birthday!.Value.Month - today.Month + 12) % 12;
+                return monthOffset > 0
+                    || monthOffset == 0 && item.Birthday.Value.Day >= today.Day;
+            })
+            .OrderBy(item => (item.Birthday!.Value.Month - today.Month + 12) % 12)
             .ThenBy(item => item.Birthday!.Value.Day)
             .Select(item => new BirthdayGridItem(
                 item.Person.ID,
